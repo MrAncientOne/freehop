@@ -12,7 +12,7 @@ Run a GSI of your choice on your phone as close to stock as possible, keeping th
    ```
    sudo pacman -S --needed android-tools e2fsprogs erofs-utils lz4 xz openssl git python
    ```
-   `./rl doctor` prints the right command for your distro. Odin or Heimdall is yours to run; the agent never runs it.
+   `./rl doctor` prints the right command for your distro. On Samsung, the tools flash recovery and vbmeta themselves through Heimdall (guarded). You press the buttons they ask for.
 2. Create the device allowlist. This file is yours, and the agent can't edit it:
    ```
    cp lab/devices.example.json lab/devices.json
@@ -42,7 +42,7 @@ Then tell the agent to continue.
 ## What the agent can and can't do
 
 - **Can:** read the phone over adb, extract firmware, build and inject packages into the image you chose, flash `system`/`system_ext`/`product`/`vbmeta_system` in fastbootd (each flash needs a recorded decision), wipe userdata (same), reboot, and collect logs.
-- **Can't:** use Odin or Heimdall, lock or unlock the bootloader, flash boot/vendor/vbmeta/recovery/radio, use download or EDL mode, or edit `lab/devices.json` or the guardrails. These all come to you as human steps.
+- **Can't:** lock or unlock the bootloader, flash boot/vendor/radio or anything outside recovery and vbmeta in download mode, use EDL mode, or edit `lab/devices.json` or the guardrails. These all come to you as human steps.
 
 The guard is there to catch mistakes. It isn't a sandbox against a hostile program. Use a test phone.
 

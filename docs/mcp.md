@@ -15,6 +15,9 @@ Start it with `./rl-mcp --profile maintainer|consumer` (stdio). Claude Code pick
 | `decide(...)` | ✓ | ✓ | decision record (flash, wipe, give-up, ...) |
 | `deploy(job, flash_decision, wipe_decision?)` | ✓ | ✓ | background: fastbootd, flash, wipe, reboot, wait-boot, boot logs + signatures on failure |
 | `wait(job, max_minutes)` | ✓ | ✓ | blocks until the deploy finishes |
+| `download_check(job)` | ✓ | ✓ | Samsung: adb → download mode, read the partition table |
+| `download_flash(job, partition, source, decision)` | ✓ | ✓ | Samsung: recovery or vbmeta via Heimdall, digest-checked, stock rollback kept |
+| `download_verify(job)` | ✓ | ✓ | after the button press: in the new recovery? fastbootd answers? |
 | `evaluate(job)` | ✓ | ✓ | candidate snapshot + diff vs baseline + attaches the outcome to the flash decision |
 | `record_outcome(...)` | ✓ | ✓ | outcome for a decision |
 | `read_artifact(path, start, lines)` | ✓ | ✓ | a slice of a file under work/ devices/ jobs/ refs/ research/ docs/ rules/ |

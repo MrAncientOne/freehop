@@ -4,7 +4,7 @@ from __future__ import annotations
 import os
 
 from . import job as jobs
-from .common import GUARD_BIN, JOBS, LAB, REFS, ROOT, RLError, device_dir, jload, now, real_tool, run
+from .common import EXIT_REFUSED, GUARD_BIN, JOBS, LAB, REFS, ROOT, RLError, device_dir, jload, now, real_tool, run
 
 # Reference sources an agent greps instead of recalling from memory. Default branches only;
 # the clone records which branch and commit it got.
@@ -58,6 +58,7 @@ TOOLS = {
     "java": "apksigner, jadx, apktool (distro JDK, e.g. openjdk 21)",
     "payload-dumper-go": "payload.bin OTA extraction (./rl tools fetch payload-dumper-go)",
     "avbtool": "vbmeta info in the dossier (./rl tools fetch avbtool)",
+    "heimdall": "Samsung only: recovery/vbmeta in download mode (distro package)",
     "dump.f2fs": "F2FS stock partitions, needs -r (./rl tools fetch f2fs-tools)",
     "node": "REA (maintainer shim work): Node.js 22.23.4+ / 24.22.1+ / 26.12.1+",
     "jadx": "REA APK decompilation (./rl tools fetch jadx; needs java)",
@@ -74,6 +75,10 @@ INSTALL = {
 
 
 def platform_info() -> dict:
+    import os
+    if os.name == "nt":
+        raise RLError("native Windows is not supported: run freehop inside WSL2 (docs/install.md)",
+                      EXIT_REFUSED)
     info = {"os": "unknown", "family": None, "wsl": False}
     try:
         osr = {}

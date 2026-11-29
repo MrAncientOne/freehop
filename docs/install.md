@@ -1,15 +1,17 @@
 # Install
 
-freehop runs on Linux: any distro, or WSL2 on Windows 11. It needs Python 3.10+, e2fsprogs and the Android platform tools. `./rl doctor` names your distro, lists what's missing, and prints the install command for your family.
+freehop runs on Linux: any distro, or WSL2 on Windows 11. Native Windows is not supported: the guards, the launchers and the filesystem tools are Linux-only, and `./rl doctor` refuses to run there. It needs Python 3.10+, e2fsprogs and the Android platform tools. `./rl doctor` names your distro, lists what's missing, and prints the install command for your family.
 
 ## Packages
 
 | Family | Command |
 |---|---|
-| Arch, CachyOS, Manjaro | `sudo pacman -S --needed android-tools e2fsprogs erofs-utils lz4 xz openssl git python` |
-| Debian, Ubuntu (and WSL) | `sudo apt install adb fastboot e2fsprogs erofs-utils lz4 xz-utils openssl git python3 python3-venv` |
-| Fedora | `sudo dnf install android-tools e2fsprogs erofs-utils lz4 xz openssl git python3` |
-| openSUSE | `sudo zypper install android-tools android-tools-partition e2fsprogs erofs-utils lz4 xz openssl git python3` |
+| Arch, CachyOS, Manjaro | `sudo pacman -S --needed android-tools e2fsprogs erofs-utils lz4 xz openssl git python` (Heimdall: AUR `heimdall-git`) |
+| Debian, Ubuntu (and WSL) | `sudo apt install adb fastboot e2fsprogs erofs-utils lz4 xz-utils openssl git python3 python3-venv heimdall-flash` |
+| Fedora | `sudo dnf install android-tools e2fsprogs erofs-utils lz4 xz openssl git python3 heimdall` |
+| openSUSE | `sudo zypper install android-tools android-tools-partition e2fsprogs erofs-utils lz4 xz openssl git python3 heimdall` |
+
+Heimdall is needed only for Samsung phones (recovery and vbmeta flashing in download mode).
 
 Notes:
 - **Prefer the verified downloads below** for adb/fastboot and the firmware tools. The distro packages here mainly supply e2fsprogs, erofs-utils, lz4, xz, openssl, git and Python.
@@ -67,7 +69,7 @@ The consumer path doesn't need it.
 
 ## Windows 11: WSL2
 
-The repo and all tools run inside WSL2. Windows only passes the USB phone through, and runs Odin for the Samsung human steps.
+The repo and all tools run inside WSL2, Heimdall included. Windows only passes the USB phone through.
 
 1. **WSL with a distro:** `wsl --install -d Debian` (or Ubuntu) in an admin PowerShell. Make sure systemd is on: `/etc/wsl.conf` contains `[boot]` and `systemd=true` (the default on new installs). Restart WSL with `wsl --shutdown`.
 2. **Clone inside the Linux filesystem** (`~/freehop`), not under `/mnt/c`. Windows-side folders lose the executable bits the scripts need and are slow.
@@ -79,7 +81,8 @@ The repo and all tools run inside WSL2. Windows only passes the USB phone throug
    - Stop any adb server on Windows first (`adb kill-server` there), or it holds the device.
    - Check it in WSL: `lsusb` shows the phone, then `./rl where <id>`.
 5. **Test the mode switches once before an unattended run.** Go Android → `./rl reboot <id> fastboot` → `./rl where <id>` → `./rl reboot <id> system`, and confirm the phone shows up in WSL at each step.
-6. **Odin steps (human):** detach first, `usbipd detach --busid <BUSID>`, so Windows sees the phone. Run Odin. Attach again afterwards.
+   Download mode is one more re-enumeration: `--auto-attach` covers it.
+6. **Odin, only for what the tools can't do** (full stock restores, or a phone Heimdall can't talk to): detach first, `usbipd detach --busid <BUSID>`, so Windows sees the phone. Run Odin. Attach again afterwards.
 
 ## Keeping a main machine clean: distrobox
 

@@ -1,0 +1,27 @@
+#!/usr/bin/env python3
+"""Fake Heimdall: a phone in download mode when FAKE_STATE mode == 'download'."""
+import json, os, sys
+p = os.environ["FAKE_STATE"]
+st = json.load(open(p))
+a = sys.argv[1:]
+if st["mode"] != "download":
+    print("ERROR: Failed to detect compatible download-mode device.", file=sys.stderr)
+    sys.exit(1)
+if a[:1] == ["detect"]:
+    print("Device detected")
+    sys.exit(0)
+if a[:1] == ["print-pit"]:
+    for i, n in enumerate(st.get("pit", ["BOOT", "RECOVERY", "VBMETA", "SUPER"])):
+        print(f"--- Entry #{i} ---\nIdentifier: {i}\nPartition Block Count: 100\n"
+              f"Partition Name: {n}\nFlash Filename: {n.lower()}.img\n")
+    st["mode"] = "android"
+    json.dump(st, open(p, "w"))
+    sys.exit(0)
+if a[:1] == ["flash"]:
+    st.setdefault("heimdall_flashes", []).append(a[1:])
+    if "--no-reboot" not in a:
+        st["mode"] = "android"
+    json.dump(st, open(p, "w"))
+    print("Upload successful")
+    sys.exit(0)
+sys.exit(2)

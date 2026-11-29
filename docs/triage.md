@@ -18,7 +18,7 @@ grep -n "<keyword>" research/gsi-quirk-catalog.md
   - `sys.boot.reason`
   - whether adb ever came up
 - **Leads:**
-  - Verified boot not disabled: the phone shows a verification error or returns to download mode. This is a human step (vbmeta).
+  - Verified boot not disabled: the phone shows a verification error or returns to download mode. On Samsung, `download-flash vbmeta --source vbmeta-off`, with a decision. Elsewhere, a human step.
   - Vendor/framework incompatibility: `vintf` signatures. Compare the image's Android version with the dossier's vendor API level (research catalog §1i).
   - Userdata from a different system: wipe (decision first).
   - Keystore/SPL mismatch: `keystore` signatures (catalog §1h, `fixSPL`).

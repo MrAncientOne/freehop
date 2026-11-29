@@ -61,10 +61,18 @@ Check the image's Android version against the vendor API level from the dossier 
 
 **Done when** inject succeeds (it verifies labels and runs `e2fsck -fn`). For an EROFS image, inject refuses: record a decision. Options are flashing the image unmodified (empty package), asking the human for an ext4 build of the same GSI, or extending the tool.
 
+## Samsung: recovery with fastbootd
+
+`deploy` needs fastbootd. Many Samsung stock recoveries lack it. If `./rl reboot <id> fastboot` doesn't reach fastbootd, the tools install a recovery that has it:
+1. `download-check <job>`: enters download mode from adb and reads the partition table. If Heimdall can't talk to this bootloader, that's the one case for an Odin human step.
+2. The owner picks the recovery (the official TWRP for the device on twrp.me, for example). Copy its URL and the sha256 from the publisher's page into the source, and record a `download-flash` decision.
+3. `download-flash <job> recovery --source published --url ... --sha256 ... --decision <id>`. The stock recovery stays as the rollback.
+4. Show the human the button press in HUMAN.md (boot straight into the new recovery, so stock doesn't restore its own). After `human-done`, run `download-verify <job>`. It checks `ro.twrp.version` and that fastbootd answers with the allowlisted product.
+
 ## flash
 
 1. `./rl where <id>`. If the phone isn't in fastbootd, run `./rl reboot <id> fastboot` (from Android or recovery).
-2. vbmeta verification must already be disabled on this phone. If NOTES.md has no evidence for that, it's a human step (Odin flash of a vbmeta with verification disabled).
+2. vbmeta verification must already be disabled on this phone. If NOTES.md has no evidence for that: on Samsung, `download-check`, then a `download-flash` decision and `download-flash vbmeta --source vbmeta-off`. Elsewhere, it's a human step.
 3. `./rl decide <job> --action flash ...` → `./rl flash <job> system <injected image> --decision <id>`.
 4. When switching to a different GSI, or from stock: `./rl decide ... --action wipe` → `./rl wipe <job> --decision <id>`.
 5. `./rl reboot <id> system`.

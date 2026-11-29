@@ -8,7 +8,7 @@ from .common import EXIT_HUMAN, JOBS, RLError, device_dir, jdump, jload, now
 
 STEPS = ["setup", "baseline", "dossier", "image", "package", "inject", "flash", "boot",
          "snapshot", "diff", "triage", "report", "done"]
-ACTIONS = {"flash", "wipe", "package-change", "rule", "give-up", "restore-stock", "code-change",
+ACTIONS = {"flash", "wipe", "download-flash", "package-change", "rule", "give-up", "restore-stock", "code-change",
            "parser-change", "other"}
 RESULTS = {"pass", "fail", "partial", "abandoned"}
 

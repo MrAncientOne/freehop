@@ -70,7 +70,7 @@ def build(profile: str) -> MCPServer:
     async def decide(job: str, action: str, question: str, options: list[str], choice: str,
                      reason: str, evidence: list[str], feature: str | None = None,
                      scope: str | None = None, why_not_general: str | None = None) -> dict[str, Any]:
-        """Record a decision before acting. action: flash | wipe | restore-stock | give-up |
+        """Record a decision before acting. action: flash | wipe | download-flash | restore-stock | give-up |
         rule | code-change | parser-change | other. flash/wipe decisions authorise one deploy."""
         return await _call(stages.decide, job, action, question, options, choice, reason,
                            evidence, feature, scope, why_not_general)
@@ -87,6 +87,32 @@ def build(profile: str) -> MCPServer:
         """Block until the running deploy finishes (or max_minutes). Returns boot result and,
         on failure, the top log signatures."""
         return await _call(stages.wait, job, max_minutes)
+
+    @srv.tool()
+    async def download_check(job: str) -> dict[str, Any]:
+        """Samsung only: reboot the allowlisted phone into download mode and read its partition
+        table (Heimdall). Required once before download_flash. The phone reboots afterwards."""
+        from . import download
+        return await _call(download.check, job)
+
+    @srv.tool()
+    async def download_flash(job: str, partition: str, source: dict[str, Any],
+                             decision: str) -> dict[str, Any]:
+        """Samsung only: flash `recovery` or `vbmeta` in download mode (needs a 'download-flash'
+        decision). source: {kind: stock} | {kind: published, url: https://dl.twrp.me/...,
+        sha256: <publisher digest>} | {kind: vbmeta-off}. The tool verifies the digest and keeps
+        the stock image as rollback. After a recovery flash, one button press is a human step;
+        then call download_verify."""
+        from . import download
+        return await _call(download.flash, job, partition, source, decision,
+                           partition != "recovery")
+
+    @srv.tool()
+    async def download_verify(job: str) -> dict[str, Any]:
+        """After a recovery flash and the button press: is the phone in the new recovery
+        (ro.twrp.version), and does fastbootd come up with the allowlisted product?"""
+        from . import download
+        return await _call(download.verify, job)
 
     @srv.tool()
     async def evaluate(job: str) -> dict[str, Any]:

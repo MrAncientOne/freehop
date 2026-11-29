@@ -82,6 +82,17 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--decision", required=True)
     s = sub.add_parser("wipe", help="wipe userdata in fastbootd"); s.add_argument("job")
     s.add_argument("--decision", required=True)
+    s = sub.add_parser("download-check", help="Samsung: enter download mode, read the PIT (Heimdall)")
+    s.add_argument("job")
+    s = sub.add_parser("download-flash", help="Samsung: flash recovery or vbmeta in download mode")
+    s.add_argument("job"); s.add_argument("partition", choices=["recovery", "vbmeta"])
+    s.add_argument("--decision", required=True)
+    s.add_argument("--source", required=True, choices=["stock", "published", "vbmeta-off"])
+    s.add_argument("--url"); s.add_argument("--sha256")
+    s.add_argument("--reboot", action="store_true",
+                   help="reboot to Android afterwards (default for recovery: stay, boot into it)")
+    s = sub.add_parser("download-verify", help="after a recovery flash: in recovery? fastbootd works?")
+    s.add_argument("job")
     s = sub.add_parser("reboot"); s.add_argument("device"); s.add_argument("target")
     s = sub.add_parser("wait-boot"); s.add_argument("device"); s.add_argument("--timeout", type=int, default=600)
 
@@ -139,6 +150,17 @@ def _dispatch(a) -> int:
             emit(jobs.set_step(a.job, a.step, a.note))
         elif a.jcmd == "set":
             emit(jobs.set_field(a.job, a.key, a.value))
+        return EXIT_OK
+    if a.cmd in ("download-check", "download-flash", "download-verify"):
+        from . import download
+        if a.cmd == "download-check":
+            emit(download.check(a.job))
+        elif a.cmd == "download-verify":
+            emit(download.verify(a.job))
+        else:
+            src = {"kind": a.source, "url": a.url, "sha256": a.sha256}
+            reboot = a.reboot or a.partition != "recovery"
+            emit(download.flash(a.job, a.partition, src, a.decision, reboot))
         return EXIT_OK
     if a.cmd == "decide":
         emit(jobs.decide(a.job, question=a.question, options=a.options, choice=a.choice,

@@ -36,13 +36,19 @@ Make **one change per attempt**, so every outcome points at its cause. Each feat
 
 ## Guardrails
 
-The device is written only through `./rl flash` and `./rl wipe`: partitions `system`, `system_ext`, `product`, `vbmeta_system`, in fastbootd, with the serial and product matched against `lab/devices.json`. Everything else is a **human step**: `./rl human <job> "<exact instructions>"` writes it down and exits 3. Then stop and show the human the request. Human steps include:
-- Odin or Heimdall flashing (stock restore, `vbmeta`, `boot`, `vendor`, recovery)
+The device is written only through the tools, each needing a fresh decision:
+- `./rl flash` / `./rl wipe` (`deploy`): partitions `system`, `system_ext`, `product`, `vbmeta_system`, in fastbootd, with the serial and product matched against `lab/devices.json`.
+- `./rl download-flash` (`download_flash`), Samsung only: `recovery` or `vbmeta` in download mode through Heimdall. The image comes from the stock firmware, an allowlisted publisher (sha256 checked against the publisher's own digest), or a generated verification-off vbmeta. A stock image of the partition must exist as the rollback, and `download-check` must have read the partition table first. A recovery flash ends with one button press (a human step the tool writes); then `download-verify`.
+
+Do these yourself. Don't hand them to the human. Everything else is a **human step**: `./rl human <job> "<exact instructions>"` writes it down and exits 3. Then stop and show the human the request. Human steps include:
+- physical button presses the tools ask for
+- full stock firmware restores (Odin), and flashing `boot`, `vendor`, modem, bootloader or anything else in download mode
 - any bootloader lock or unlock
-- download or EDL mode
+- EDL / MediaTek BROM mode
+- when `download-check` fails (Heimdall can't talk to this bootloader): that recovery or vbmeta flash, done with Odin
 - editing `lab/devices.json`, `guard/` or `.claude/settings.json`
 
-The PATH wrappers (`env.sh`) and the Claude Code hook refuse direct `fastboot flash`/`erase`/`-w`, Heimdall, Odin and raw block writes. When one refuses, the refusal is the answer: use the `./rl` path or a human step.
+The PATH wrappers (`env.sh`) and the Claude Code hook refuse direct `fastboot flash`/`erase`/`-w`, Heimdall, Odin, formatting or wiping over `adb shell`, and raw block writes. When one refuses, the refusal is the answer: use the `./rl` path or a human step.
 
 No signing keys exist in this proof of concept. `work/keys/` holds only a throwaway overlay key.
 
