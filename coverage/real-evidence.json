@@ -1,0 +1,11 @@
+{
+  "_about": "Checks seen working on real hardware (REA: simulated providers do not establish real behaviour). Added by ./rl coverage seen <job> after a real run, and by human hardware verification. Platform facts only.",
+  "client_composition": [{"platform": "mt6765", "source": "tests/fixtures/a04e/sf-settings-client.txt", "date": "2026-11-29"}],
+  "gles_renderer": [{"platform": "mt6765", "source": "tests/fixtures/a04e/sf-settings-client.txt", "date": "2026-11-29"}],
+  "ui_janky_pct_shade": [{"platform": "mt6765", "source": "tests/fixtures/a04e/gfxinfo-systemui.txt", "date": "2026-11-29"}],
+  "ui_p90_ms_shade": [{"platform": "mt6765", "source": "tests/fixtures/a04e/gfxinfo-systemui.txt", "date": "2026-11-29"}],
+  "sig:patchlevel_rollback": [{"platform": "mt6765", "source": "tests/fixtures/a04e/keymint-spl-boot.txt", "date": "2026-11-29"}],
+  "sig:data_unlock_failed": [{"platform": "mt6765", "source": "tests/fixtures/a04e/keymint-spl-boot.txt", "date": "2026-11-29"}],
+  "preflight:spl": [{"platform": "mt6765", "source": "first A04e session: key_os_patchlevel(202504) > os_patchlevel(202503)", "date": "2026-11-29"}],
+  "resource_values": [{"platform": "mt6765", "source": "dossier overlay_keys on A042FXXSBEYD1 stock overlays (186 keys)", "date": "2026-11-29"}]
+}

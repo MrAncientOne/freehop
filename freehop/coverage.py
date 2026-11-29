@@ -303,6 +303,39 @@ def accept(rid: str) -> dict:
     return {"accepted": rid}
 
 
+def real_evidence() -> dict:
+    p = COV / "real-evidence.json"
+    return {k: v for k, v in json.loads(p.read_text()).items() if not k.startswith("_")} if p.exists() else {}
+
+
+def record_seen(job: str) -> dict:
+    """After a run on a real phone: every fact the candidate and stock snapshots parsed (not
+    unknown) is recorded as seen on this platform. Evidence of parsing, not of correctness."""
+    from . import stages
+    from .common import device_dir, jload
+    st = stages._st(job)
+    dev = st["device"]
+    plat = jload(device_dir(dev) / "dossier.json", default={}).get("platform") or "unknown"
+    seen = []
+    for label in {st.get("baseline"), st.get("candidate")} - {None}:
+        snap = jload(device_dir(dev) / "snapshots" / f"{label}.json", default={})
+        if snap.get("via") != "adb":
+            continue
+        for k, v in (snap.get("facts") or {}).items():
+            if v is not None and k in known_checks():
+                seen.append(k)
+    p = COV / "real-evidence.json"
+    data = json.loads(p.read_text()) if p.exists() else {}
+    added = []
+    for k in sorted(set(seen)):
+        entries = data.setdefault(k, [])
+        if not any(e.get("platform") == plat for e in entries):
+            entries.append({"platform": plat, "source": f"snapshots of job {job}", "date": now()[:10]})
+            added.append(k)
+    p.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n")
+    return {"platform": plat, "added": added, "facts_seen": len(set(seen))}
+
+
 def report() -> dict:
     """Compression view: human interactions the map needs at worst vs when automatic proofs pass."""
     from . import guided
@@ -323,4 +356,7 @@ def report() -> dict:
             "guided_tests_worst_case": len(worst), "guided_sessions_worst_case": sessions(worst),
             "guided_sessions_if_automatic_proofs_pass": sessions(best),
             "guided_tests_if_automatic_proofs_pass": len(best),
-            "unused_checks": sorted(c for c in known_checks() - used if not c.startswith("sig:"))}
+            "unused_checks": sorted(c for c in known_checks() - used if not c.startswith("sig:")),
+            "checks_never_seen_on_real_hardware": sorted(c for c in used - set(real_evidence())
+                                                         if c not in guided.BY_ID and c != "identity"),
+            "note": "fixture and fake-phone tests establish parsing, not real-device behaviour"}

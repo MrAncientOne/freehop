@@ -26,6 +26,10 @@ The coverage map (`coverage/requirements/`, docs/coverage.md) ties every require
 - Nothing places calls, sends messages or dials emergency numbers. Emergency numbers are checked as a list; `tests/test_probes_guided` enforces that.
 - MAC addresses are stored only as salted hashes, with the salt in untracked `work/`.
 
+## Real hardware vs fixtures
+
+Tests on fixtures and the fake phone show that parsers and logic work. They don't show that a detector reads a real phone correctly. `./rl coverage report` lists `checks_never_seen_on_real_hardware`. After a run on a real phone, `./rl coverage seen <job>` records every fact that parsed on that platform, and a human hardware verification records its checks (`coverage/real-evidence.json`). If a probe can't restore a phone setting, the next snapshot restores it first, and `status` reports it until then.
+
 ## When something slips through
 
 When a regression is found that no layer caught (or the human had to point at it), add the requirement and its source to `coverage.py`, then the detector or guided test, then a test with the real output as a fixture (`tests/fixtures/`). Fix it only after that. This is rung 1 of the ladder in AGENTS.md, Generalise first.

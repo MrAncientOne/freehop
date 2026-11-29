@@ -27,9 +27,20 @@ EXIT_VERDICT_FAIL = 4 # the command ran, and the verdict is FAIL
 
 
 class RLError(Exception):
-    def __init__(self, msg: str, code: int = EXIT_ERROR):
+    """A failure the caller can act on (after REA's recovery rules, docs/development/tool-design.md):
+    kind says what failed, repair says the next safe step, retryable is True only when the same
+    call can simply be repeated, may_have_taken_effect warns that a write may have happened."""
+    KINDS = {EXIT_ERROR: "error", EXIT_REFUSED: "refused", EXIT_HUMAN: "human", EXIT_VERDICT_FAIL: "verdict"}
+
+    def __init__(self, msg: str, code: int = EXIT_ERROR, *, kind: str | None = None,
+                 repair: str | None = None, retryable: bool | None = None,
+                 may_have_taken_effect: bool = False):
         super().__init__(msg)
         self.code = code
+        self.kind = kind or self.KINDS.get(code, "error")
+        self.repair = repair
+        self.retryable = retryable
+        self.may_have_taken_effect = may_have_taken_effect
 
 
 def now() -> str:
@@ -94,7 +105,10 @@ def real_tool(name: str) -> str | None:
 def need_tool(name: str, hint: str = "") -> str:
     path = real_tool(name)
     if not path:
-        raise RLError(f"required tool not found: {name}. {hint}".strip())
+        raise RLError(f"required tool not found: {name}", kind="prerequisite",
+                      repair=(hint or f"install {name} (docs/install.md)") +
+                      " A running MCP server keeps its environment: restart it after installing.",
+                      retryable=False)
     return path
 
 
@@ -110,7 +124,10 @@ def run(cmd: list[str], *, check: bool = False, timeout: float | None = None,
                             input=input if not text or input is None else input.decode(),
                             text=text)
     except subprocess.TimeoutExpired as e:
-        raise RLError(f"timeout after {timeout}s: {' '.join(map(str, cmd))}") from e
+        raise RLError(f"timeout after {timeout}s: {' '.join(map(str, cmd))}", kind="timeout",
+                      repair="check the device or file state before repeating: the command may "
+                             "have done part of its work", retryable=None,
+                      may_have_taken_effect=True) from e
     if log:
         log.parent.mkdir(parents=True, exist_ok=True)
         log.write_text((cp.stdout or "") + (cp.stderr or "") if text else "")
@@ -157,4 +174,8 @@ def copy(src: Path, dst: Path) -> Path:
 
 def die(e: RLError) -> None:
     print(f"rl: {e}", file=sys.stderr)
+    if getattr(e, "repair", None):
+        print(f"rl: repair: {e.repair}", file=sys.stderr)
+    if getattr(e, "may_have_taken_effect", False):
+        print("rl: the command may have taken effect; check state before retrying", file=sys.stderr)
     sys.exit(e.code)

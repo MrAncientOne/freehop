@@ -122,7 +122,9 @@ def main(argv: list[str] | None = None) -> int:
     c = sub.add_parser("coverage", help="the coverage map: status, report, propose, accept")
     cs = c.add_subparsers(dest="ccmd", required=True)
     x = cs.add_parser("status"); x.add_argument("job"); x.add_argument("--label")
-    cs.add_parser("report", help="compression view and unused checks")
+    cs.add_parser("report", help="compression view, unused checks, checks never seen on a real phone")
+    x = cs.add_parser("seen", help="after a real run: record which checks parsed on this platform")
+    x.add_argument("job")
     x = cs.add_parser("draft-issue", help="draft the issue for a regression (a person files it)")
     x.add_argument("job"); x.add_argument("file", help="JSON: title, symptom, stock_behaviour, proposal, "
                                                       "evidence_paths, workaround, sources")
@@ -301,6 +303,8 @@ def _dispatch(a) -> int:
             emit(stages.coverage_status(a.job, a.label))
         elif a.ccmd == "report":
             emit(coverage.report())
+        elif a.ccmd == "seen":
+            emit(coverage.record_seen(a.job))
         elif a.ccmd == "accept":
             emit(coverage.accept(a.id))
         elif a.ccmd == "draft-issue":

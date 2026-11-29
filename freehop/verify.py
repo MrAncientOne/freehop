@@ -140,8 +140,23 @@ def verify(rid: str, job: str, broken: str, fixed: str | None, no_fix: bool = Fa
            "verified_by": who, "at": now(), "note": note, "content_hash": h,
            "commit": _git("rev-parse", "HEAD"), "no_fix": bool(no_fix), **ev}
     jdump(rec, VERIFIED / f"{rid}.json")
+    _note_real(rid, ev)
     return {"verified": rid, "record": str((VERIFIED / f"{rid}.json").relative_to(ROOT)),
             "next": "commit the record; then the AI may run ./rl coverage pr " + rid}
+
+
+def _note_real(rid: str, ev: dict) -> None:
+    """A human hardware verification is real-hardware evidence for the requirement's checks."""
+    from . import coverage
+    p = coverage.COV / "real-evidence.json"
+    data = json.loads(p.read_text()) if p.exists() else {}
+    r = coverage.REQS.get(rid) or json.loads((coverage.COV / "requirements" / f"{rid}.json").read_text())
+    plat = (ev.get("platform") or {}).get("soc") or "unknown"
+    for c in {x for pset in r["proofs"] for x in pset}:
+        e = data.setdefault(c, [])
+        if not any(x.get("platform") == plat for x in e):
+            e.append({"platform": plat, "source": f"hardware verification of {rid}", "date": now()[:10]})
+    p.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n")
 
 
 def pr(rid: str, base_branch: str = "main", dry_run: bool = False) -> dict:
@@ -166,7 +181,7 @@ def pr(rid: str, base_branch: str = "main", dry_run: bool = False) -> dict:
     if branch in (base_branch, "HEAD"):
         raise RLError(f"work on a branch (e.g. coverage/{rid}), not {branch}")
     doc = coverage.REQS.get(rid) or json.loads((coverage.COV / "requirements" / f"{rid}.json").read_text())
-    body = coverage.pr_body(doc, coverage.SOURCES) + _verification_md(rec)
+    body = coverage.pr_body(doc, coverage.SOURCES) + _verification_md(rec) + READINESS
     title = f"coverage: {rid} (#{rec['issue']})"
     if dry_run:
         return {"title": title, "branch": branch, "body": body}
@@ -185,6 +200,19 @@ def pr(rid: str, base_branch: str = "main", dry_run: bool = False) -> dict:
     if cp.returncode != 0:
         raise RLError(f"gh pr create failed: {(cp.stderr or '')[-500:]}")
     return {"pr": (cp.stdout or "").strip().splitlines()[-1:] or None, "branch": branch}
+
+
+READINESS = """
+## Author readiness
+
+<!-- The human owner fills this in on GitHub. AI agents leave it unchecked. -->
+
+Human owner: @
+
+- [ ] I reviewed the final diff, understand the change and its edge cases, and take responsibility for all of it, including AI-assisted work.
+- [ ] I checked the evidence above and recorded the gaps.
+- [ ] I declare this PR ready for maintainer review.
+"""
 
 
 def _verification_md(rec: dict) -> str:

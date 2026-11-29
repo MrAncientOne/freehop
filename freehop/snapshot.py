@@ -189,7 +189,15 @@ def capture(device_id: str, label: str, active: bool = True) -> dict:
     notes = {}
     if active:
         from . import probes
+        pending_f = WORK / "pending-restore" / f"{device_id}.json"
+        from .common import jload as _jl
+        for cmd in (_jl(pending_f, default={}) or {}).values():   # finish an earlier cleanup first
+            if not str(cmd).startswith("could not"):
+                shell(serial, cmd, timeout=60)
+        pending_f.unlink(missing_ok=True)
         pf, notes = probes.run_all(lambda c, t=120: shell(serial, c, timeout=t))
+        if notes.get("cleanup_pending"):
+            jdump(notes["cleanup_pending"], pending_f)
         facts.update(pf)
         import json
         raw_dir.mkdir(parents=True, exist_ok=True)

@@ -1,6 +1,7 @@
 name: ci
 on:
   pull_request:
+    types: [opened, edited, synchronize, reopened, ready_for_review]
   push:
     branches: [main]
 permissions:

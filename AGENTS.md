@@ -38,6 +38,22 @@ A diff exception is not a fix. It records a wall (hardware fuse, missing framewo
 
 Never file, label, approve or close issues yourself, and never ask the human to skip a step.
 
+## Working rules (adapted from REA's)
+
+- **Observed, derived, inferred, unknown.** Keep them apart in everything you report:
+  - observed: what a command printed
+  - derived: what a tool computed from observations (a diff, a coverage status)
+  - inferred: your reading, such as a lead or a suspected cause
+  - unknown: unmeasured or unparsed
+
+  An `on_fail` lead is an inference until a test confirms it. Unknown never becomes absent, none or pass.
+- **One owner per interpretation.** Raw output is parsed once, by its detector; everything downstream uses those facts. When something is misread, fix the owning parser (with the real output as a fixture), not each consumer.
+- **Refusals teach.** A tool error you add says what failed (`kind`), the rule, and the next safe step (`repair`). It says `retryable` only when repeating the same call is safe. After a timeout, assume the command may have taken effect and check state first.
+- **Own what you change on the phone.** The probe runner restores settings and reports anything it couldn't (`cleanup_pending`; `status` shows it). Don't add a probe that changes state outside that ledger.
+- **Ask before speculative complexity.** Before guarding against an unlikely race or edge case, tell the human the concrete failure, how likely it is and what it costs, and get a yes.
+- **Claims match evidence.** Fixture and fake-phone tests show parsing, not real-device behaviour. `./rl coverage report` lists the checks never seen on real hardware. After a real run, `./rl coverage seen <job>` records which ones parsed.
+- **Human declarations are the human's.** Never tick PR readiness boxes, approve, label, or file on the human's behalf.
+
 ## Decisions
 
 Record a decision (`./rl decide`) before each flash, wipe, package change, rule, stock restore or give-up. Its `--input` is the evidence it rests on. Afterwards, record the result with `./rl outcome`, citing the snapshot, diff or log. `./rl flash` and `./rl wipe` require a fresh decision id, and each decision authorises one action.

@@ -101,6 +101,7 @@ class Probes(unittest.TestCase):
     def test_safe_commands_only(self):
         ph = FakePhone()
         probes.run_all(ph)
+        self.assertGreater(len(ph.log), 30)          # the probes really ran
         bad = re.compile(r"\b(rm -rf /(?!data/local/tmp)|reboot|wipe|format|service call phone|"
                          r"am start .*CALL|sms send|cmd phone|dd |setprop persist)\b")
         for c in ph.log:
@@ -132,6 +133,33 @@ class Probes(unittest.TestCase):
         facts, _ = probes.run_all(ph, ("hw_encoder", "camera_open"))
         self.assertFalse(facts["hw_encoder_ok"])
         self.assertEqual(facts["camera_opened_ids"], [])
+
+    def test_cleanup_owned_when_a_restore_is_lost(self):
+        """adb drops the restore: the runner sees the mismatch, retries, and reports what's left."""
+        ph = FakePhone()
+        orig = ph.__call__
+        state = {"drop": True}
+
+        def lossy(cmd, timeout=120):
+            if state["drop"] and cmd.startswith("settings put system screen_off_timeout 30000"):
+                return 1, "error: device offline"      # the probe's own restore is lost
+            return orig(cmd, timeout)
+        facts, notes = probes.run_all(lossy, ("ui_jank",))
+        self.assertEqual(ph.s["timeout"], "120000")     # still changed after the probe
+        self.assertIn("cleanup_pending", notes)
+        self.assertEqual(notes["cleanup_pending"]["screen_off_timeout"],
+                         "settings put system screen_off_timeout 30000")
+        state["drop"] = False
+        left = probes.restore(ph, {"screen_off_timeout": "30000", "wifi": None, "bluetooth": None, "nfc": None})
+        self.assertEqual(left, {})
+        self.assertEqual(ph.s["timeout"], "30000")
+
+    def test_unreadable_state_is_unknown_not_unchanged(self):
+        def dead(cmd, timeout=120):
+            raise RuntimeError("adb gone")
+        self.assertEqual(set(probes.read_state(dead).values()), {None})
+        self.assertEqual(probes.restore(dead, {"wifi": None, "screen_off_timeout": None,
+                                               "bluetooth": None, "nfc": None}), {})
 
     def test_radio_already_on_is_left_on(self):
         ph = FakePhone(bt=True)
@@ -251,6 +279,7 @@ class Coverage(unittest.TestCase):
 
     def test_every_requirement_is_checked_and_sourced(self):
         known = self.known_checks()
+        self.assertGreater(len(coverage.REQUIREMENTS), 50)
         for rid, (text, level, sources, checks) in coverage.REQUIREMENTS.items():
             self.assertTrue(checks, rid)
             self.assertTrue(sources, rid)
@@ -276,6 +305,7 @@ class Coverage(unittest.TestCase):
             self.assertIn(area, los)
 
     def test_guided_tests_never_dial_emergency(self):
+        self.assertGreater(len(guided.TESTS), 40)
         for t in guided.TESTS:
             text = (t["steps"] + t["passes"]).lower()
             if "emergency" in text:

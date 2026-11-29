@@ -8,6 +8,21 @@ freehop follows the workflow most established projects use: **issue → discussi
 
 Documentation-only changes (`*.md`, `docs/`, `research/`) skip straight to a pull request.
 
+## Human owner
+
+AI-assisted contributions are welcome. Every pull request has a **human owner**, the author unless the PR names someone else who accepts it. The owner takes responsibility for all of it: code, tests, docs and claims, including AI-assisted ones. Before asking for review, the owner:
+- reviews the final diff and can explain the problem, the approach and the edge cases
+- summarises what was checked and what wasn't: what ran on a real phone, and what ran only on fixtures or the fake phone. An unrun check is never reported as passing
+- names themselves and ticks the **Author readiness** declarations in the PR template
+
+AI agents leave those declarations unchecked; the guard refuses `gh pr edit`. Readiness asks for review; it is not approval or permission to merge.
+
+## Fail closed
+
+If a change's device effects, scope or verification are still unresolved, it isn't merged or enabled. Keep it pending, narrow it, or decline it. Unknown effects stay recorded as unknown, never as "none". Passing CI, finished code or silence from maintainers is not approval.
+
+A **new kind of device effect** needs an explicit maintainer scope decision in the issue before substantial implementation: a new partition write, a new download-mode or recovery action, a probe that changes settings, a new download host. The decision covers the final behaviour, and widening it needs a new decision. Routine fixes inside existing boundaries don't need one, but must not quietly widen them.
+
 ## 1. Issue
 
 A regression no check caught, or any code or coverage change, starts as an issue using the **Regression no check caught** form. It needs:

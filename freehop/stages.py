@@ -78,9 +78,16 @@ def _safe(fn, *a, **kw) -> dict:
     try:
         return fn(*a, **kw)
     except RLError as e:
-        return {"error": str(e), "exit_code": e.code,
-                "meaning": {2: "refused by a guardrail", 3: "human step needed: stop",
-                            4: "verdict FAIL"}.get(e.code, "error")}
+        out = {"error": str(e), "exit_code": e.code, "kind": e.kind,
+               "meaning": {2: "refused by a guardrail: the refusal is the answer",
+                           3: "human step needed: stop", 4: "verdict FAIL"}.get(e.code, "error")}
+        if e.repair:
+            out["repair"] = e.repair
+        if e.retryable is not None:
+            out["retryable"] = e.retryable
+        if e.may_have_taken_effect:
+            out["may_have_taken_effect"] = True
+        return out
 
 
 # ---- status -------------------------------------------------------------------
@@ -90,6 +97,13 @@ def status(job: str | None = None) -> dict:
     from .misc import doctor
     doc = doctor()
     out: dict = {"ok": doc["ok"], "problems": doc["problems"], "jobs": jobs.list_jobs()}
+    pend = {p.stem: jload(p) for p in (WORK / "pending-restore").glob("*.json")}
+    if pend:
+        out["ok"] = False
+        out["phone_settings_not_restored"] = pend
+        out["problems"] = out["problems"] + [
+            "a probe could not restore phone settings (adb dropped?): reconnect the phone; the next "
+            "snapshot restores them first, or run the listed commands with adb shell"]
     if not job:
         return out
     st = _st(job)

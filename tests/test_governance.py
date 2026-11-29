@@ -108,7 +108,21 @@ class Draft(unittest.TestCase):
             governance.draft_issue("j", "t", "s", "s", {**base, "rung": "generic"}, ["/etc/passwd"])
 
 
+READY = ("Closes #12\n\nHuman owner: @MrAncientOne\n\n"
+         "- [x] I reviewed the final diff, understand the change and its edge cases, and take responsibility for all of it, including AI-assisted work.\n"
+         "- [x] I checked the evidence above and recorded the gaps.\n"
+         "- [x] I declare this PR ready for maintainer review.\n")
+
+
 class Gate(unittest.TestCase):
+    def test_readiness_is_the_human_owners(self):
+        unticked = READY.replace("[x]", "[ ]")
+        self.assertEqual(len(ci_gate.readiness_problems(unticked)), 3)
+        self.assertIn("name the human owner", ci_gate.readiness_problems(READY.replace("@MrAncientOne", "@"))[0])
+        self.assertEqual(ci_gate.readiness_problems(READY), [])
+        from freehop import verify
+        self.assertEqual(len(ci_gate.readiness_problems("Closes #12\n" + verify.READINESS)), 4)  # tool leaves it blank
+
     def test_linked_issue(self):
         self.assertEqual(ci_gate.linked_issue("Some text\n\nCloses #12\n"), 12)
         self.assertEqual(ci_gate.linked_issue("fixes #3"), 3)
@@ -123,32 +137,34 @@ class Gate(unittest.TestCase):
         def refuse(n, paths=()):
             raise RLError("issue #12 is not approved yet")
         with mock.patch.object(governance, "issue_approval", refuse):
-            self.assertIn("not approved", ci_gate.check("Closes #12", ["freehop/detectors.py"])[0])
+            self.assertIn("not approved", ci_gate.check(READY, ["freehop/detectors.py"])[0])
         with mock.patch.object(governance, "issue_approval", lambda n, p=(): {"issue": n}):
-            self.assertEqual(ci_gate.check("Closes #12", ["freehop/detectors.py"]), [])
+            self.assertEqual(ci_gate.check(READY, ["freehop/detectors.py"]), [])
+            self.assertTrue(ci_gate.check("Closes #12", ["freehop/detectors.py"]))   # no readiness
 
     def test_new_requirement_needs_verification(self):
         with tempfile.TemporaryDirectory() as t, mock.patch.object(ci_gate, "ROOT", Path(t)), \
                 mock.patch.object(governance, "issue_approval", lambda n, p=(): {"issue": n}):
             (Path(t) / "coverage" / "requirements").mkdir(parents=True)
             (Path(t) / "coverage" / "requirements" / "x.json").write_text(json.dumps({"id": "x", "issue": 12}))
-            probs = ci_gate.check("Closes #12", ["coverage/requirements/x.json"])
+            probs = ci_gate.check(READY, ["coverage/requirements/x.json"])
             self.assertIn("not verified on real hardware", probs[0])
             (Path(t) / "coverage" / "verified").mkdir()
             (Path(t) / "coverage" / "verified" / "x.json").write_text(json.dumps({"issue": 12, "content_hash": "old"}))
             from freehop import verify
             with mock.patch.object(verify, "content_hash", lambda rid: "new"):
-                self.assertIn("changed after", ci_gate.check("Closes #12", ["coverage/requirements/x.json"])[0])
+                self.assertIn("changed after", ci_gate.check(READY, ["coverage/requirements/x.json"])[0])
             with mock.patch.object(verify, "content_hash", lambda rid: "old"):
-                self.assertEqual(ci_gate.check("Closes #12", ["coverage/requirements/x.json"]), [])
-                self.assertIn("must name issue", ci_gate.check("Closes #13", ["coverage/requirements/x.json"])[0])
+                self.assertEqual(ci_gate.check(READY, ["coverage/requirements/x.json"]), [])
+                self.assertIn("must name issue", ci_gate.check(READY.replace("#12", "#13"),
+                                                               ["coverage/requirements/x.json"])[0])
 
 
 class Guard(unittest.TestCase):
     def test_people_file_label_and_approve(self):
         for c in ("gh issue create --title x --body-file y", "gh issue edit 7 --add-label approved",
                   "gh label create approved", "gh api repos/o/r/issues/7/labels -f labels[]=approved",
-                  "gh issue close 7"):
+                  "gh issue close 7", "gh pr edit 3 --body-file b.md", "gh pr review 3 --approve"):
             self.assertFalse(policy.command_verdict(c)[0], c)
         for c in ("gh issue view 7 --json labels", "gh api repos/o/r/issues/7/events --paginate",
                   "./rl coverage draft-issue j s.json", "./rl coverage propose s.json --issue 7"):
@@ -157,3 +173,15 @@ class Guard(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Errors(unittest.TestCase):
+    def test_errors_carry_kind_repair_and_retry_truth(self):
+        r = stages._safe(common.need_tool, "definitely-not-a-tool", "Run ./rl tools fetch x.")
+        self.assertEqual(r["kind"], "prerequisite")
+        self.assertIn("restart", r["repair"])
+        self.assertFalse(r["retryable"])
+        r = stages._safe(common.run, ["sleep", "5"], timeout=0.2)
+        self.assertEqual(r["kind"], "timeout")
+        self.assertTrue(r["may_have_taken_effect"])
+        self.assertNotIn("retryable", r)          # unknown: not promised either way

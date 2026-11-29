@@ -141,6 +141,57 @@ def vibrate(sh) -> dict:
 
 PROBES = ("ui_jank", "wifi_scan", "radios", "camera_open", "hw_encoder", "vibrate")
 
+# Device state the probes may touch: how to read it and how to put it back. The runner owns
+# cleanup at this one boundary (REA: own the lifecycle): it compares before/after, retries,
+# and reports what it could not restore instead of assuming the finally-blocks ran.
+STATE = {
+    "screen_off_timeout": ("settings get system screen_off_timeout",
+                           lambda v: "settings delete system screen_off_timeout" if v in ("", "null")
+                           else f"settings put system screen_off_timeout {v}"),
+    "wifi": ("cmd wifi status | head -1",
+             lambda v: "svc wifi enable" if "enabled" in v else "svc wifi disable"),
+    "bluetooth": ("dumpsys bluetooth_manager | grep -m1 'enabled:'",
+                  lambda v: "svc bluetooth enable" if "true" in v else "svc bluetooth disable"),
+    "nfc": ("dumpsys nfc 2>/dev/null | grep -m1 -i 'mState'",
+            lambda v: None if not v else ("svc nfc enable" if re.search(r"=(on|3)\b", v) else "svc nfc disable")),
+}
+
+
+def read_state(sh) -> dict[str, str]:
+    out = {}
+    for k, (cmd, _) in STATE.items():
+        try:
+            rc, v = sh(cmd)
+            out[k] = (v or "").strip()
+        except Exception:
+            out[k] = None   # unreadable: unknown, never "unchanged"
+    return out
+
+
+def restore(sh, before: dict, attempts: int = 2) -> dict[str, str]:
+    """Put back every readable setting that differs; return what is still not restored as
+    {key: restore command} (empty when everything matches)."""
+    pending = {}
+    for _ in range(attempts):
+        after = read_state(sh)
+        pending = {}
+        for k, v in before.items():
+            if v is None or after.get(k) == v:
+                continue
+            cmd = STATE[k][1](v)
+            if cmd:
+                pending[k] = cmd
+        if not pending:
+            return {}
+        for cmd in pending.values():
+            try:
+                sh(cmd)
+            except Exception:
+                pass
+        time.sleep(2)
+    after = read_state(sh)
+    return {k: c for k, c in pending.items() if after.get(k) != before.get(k)}
+
 
 def run_all(shell_fn, only: tuple[str, ...] = PROBES) -> tuple[dict, dict]:
     """shell_fn(cmd) -> (rc, output). Returns (facts, raw notes). A failing probe is unknown."""
@@ -162,11 +213,20 @@ def run_all(shell_fn, only: tuple[str, ...] = PROBES) -> tuple[dict, dict]:
         "hw_encoder": lambda: hw_encoder(sh),
         "vibrate": lambda: vibrate(sh),
     }
-    for name in only:
+    before = read_state(sh)
+    try:
+        for name in only:
+            try:
+                r = steps[name]()
+                notes.update({f"{name}{k}": v for k, v in r.items() if k.startswith("_")})
+                facts.update({k: v for k, v in r.items() if not k.startswith("_")})
+            except Exception as e:   # a probe must never break the snapshot
+                notes[name] = f"probe failed: {e}"[:300]
+    finally:
         try:
-            r = steps[name]()
-            notes.update({f"{name}{k}": v for k, v in r.items() if k.startswith("_")})
-            facts.update({k: v for k, v in r.items() if not k.startswith("_")})
-        except Exception as e:   # a probe must never break the snapshot
-            notes[name] = f"probe failed: {e}"[:300]
+            left = restore(sh, before)
+        except Exception as e:
+            left = {"_unknown": f"could not read device state after probes: {e}"[:200]}
+        if left:
+            notes["cleanup_pending"] = left
     return facts, notes

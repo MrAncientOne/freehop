@@ -3,7 +3,8 @@ checked again on GitHub so nothing depends on an agent's good behaviour.
 
   - documentation-only changes (*.md, docs/, research/) need nothing more
   - every other PR names an issue with "Closes #N", and that issue carries `approved`
-    added by a maintainer (CODEOWNERS)
+    added by a maintainer (CODEOWNERS); a human owner is named and has ticked the readiness
+    declarations (after REA: AI-assisted work is welcome, a person owns it)
   - every added or changed requirement file has coverage/verified/<id>.json for the same issue,
     and the content it vouches for is unchanged (requirement, fixtures, freehop/, tests/)
 """
@@ -25,6 +26,21 @@ def linked_issue(body: str) -> int | None:
     return int(m.group(1)) if m else None
 
 
+READY_BOXES = ("take responsibility for all of it", "checked the evidence above",
+               "ready for maintainer review")
+
+
+def readiness_problems(body: str) -> list[str]:
+    """The human owner names themselves and ticks the three declarations (agents never do)."""
+    out = []
+    if not re.search(r"^Human owner:\s*@[\w-]+", body or "", re.M):
+        out.append("Author readiness: name the human owner ('Human owner: @handle')")
+    for phrase in READY_BOXES:
+        if not re.search(r"^- \[[xX]\] [^\n]*" + re.escape(phrase), body or "", re.M):
+            out.append(f"Author readiness: the human owner hasn't ticked '{phrase}'")
+    return out
+
+
 def changed_files(base: str, head: str) -> list[str]:
     cp = subprocess.run(["git", "-C", str(ROOT), "diff", "--name-only", f"{base}...{head}"],
                         capture_output=True, text=True, check=True)
@@ -42,6 +58,7 @@ def check(body: str, files: list[str]) -> list[str]:
     n = linked_issue(body)
     if not n:
         return ["no linked issue: the PR body needs 'Closes #N' for an approved issue (CONTRIBUTING.md)"]
+    problems += readiness_problems(body)
     try:
         issue_approval(n, code)
     except RLError as e:

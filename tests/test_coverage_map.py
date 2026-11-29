@@ -25,7 +25,9 @@ REQ = {"x": {"id": "x", "requirement": "Wi-Fi", "level": "MUST", "sources": ["LO
 
 class Files(unittest.TestCase):
     def test_every_file_valid_and_named_by_id(self):
-        for p in sorted((ROOT / "coverage" / "requirements").glob("*.json")):
+        files = sorted((ROOT / "coverage" / "requirements").glob("*.json"))
+        self.assertGreater(len(files), 50)          # a loop over nothing proves nothing
+        for p in files:
             d = json.loads(p.read_text())
             self.assertEqual(p.stem, d["id"])
             coverage.validate(d)

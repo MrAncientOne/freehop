@@ -175,6 +175,20 @@ Column key: **Gen?** — **B** = generalisable into the base GSI (one mechanism 
 - **Runtime tools exist after all.** ADB device tools (`list-adb-packages`, `pull-adb-package`, `read-adb-logcat`, `collect-adb-bugreport`, `list-adb-services`, `push-adb-file` … through the caller's `adb`, https://github.com/morluto/rea/blob/main/docs/guides/android/adb-device-analysis.md). Frida sessions (`start_frida_session`, `load_frida_script`, `instrument-with-frida`; "REA does not install Frida server on a target", https://github.com/morluto/rea/blob/main/docs/guides/runtime/frida-instrumentation.md). These can hook an OEM camera app on the stock ROM to record which hidden APIs it actually calls at runtime, which partly covers the reflection gap above. Frida server needs root on a production build (general Frida knowledge, **unverified** here).
 - Offline Android containers: sparse images "expand one raw partition image offline … nothing is mounted", and "ext4 or EROFS partitions stay `file`", so filesystem contents are not listed (https://github.com/morluto/rea/blob/main/docs/guides/firmware/android-sparse-image.md). vbmeta is read "without verifying a signature or digest" (https://github.com/morluto/rea/blob/main/docs/guides/firmware/android-vbmeta.md).
 
+**Engineering practices adopted from REA** (read at `43f7680`, 2026-11-29; README, AGENTS.md, CONTRIBUTING.md, docs/development/tool-design.md, testing.md):
+- **Evidence classes:** observation, derivation, inference and unknown, kept apart.
+- **Fail closed:** an unresolved scope or effect means no merge.
+- **Human ownership:** every PR has a human owner and a readiness declaration that agents leave unchecked; each PR also lists its device effects.
+- **Recovery:** errors state the kind, the repair, and whether a retry is honest. A timed-out write may have taken effect.
+- **Lifecycle ownership:** cleanup is checked at one boundary, and anything not restored is reported.
+- **Unverified coverage is reported:** simulated providers don't establish real behaviour.
+- **Test hygiene:** a loop of assertions over an empty list proves nothing.
+- **Ask first:** get buy-in before adding complexity for speculative edge cases.
+
+Not adopted:
+- REA's specs-out-of-git policy, because freehop keeps PLAN.md and ARCHITECTURE.md by choice.
+- Mutation testing (Stryker), only noted for later.
+
 **What it does NOT do:**
 - It does not produce shims or patches.
 - It does not establish runtime behaviour. Its own docs say: "A complete text result does not establish complete semantics"; "reflection, dynamic loading, and unresolved calls remain unknown"; "Runtime registration and loading remain unknown"; manifest/decompiled text "are static observations, not execution".
