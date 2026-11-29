@@ -47,6 +47,7 @@ def main(argv: list[str] | None = None) -> int:
     # device read side
     s = sub.add_parser("snapshot", help="Tier-0 structural snapshot")
     s.add_argument("device"); s.add_argument("--label", required=True)
+    s.add_argument("--passive", action="store_true", help="skip the active probes (read-only only)")
     s = sub.add_parser("diff", help="compare snapshots; exit 4 on FAIL")
     s.add_argument("device"); s.add_argument("baseline"); s.add_argument("candidate")
     lg = sub.add_parser("logs", help="collect or filter logs")
@@ -109,6 +110,15 @@ def main(argv: list[str] | None = None) -> int:
     s = sub.add_parser("investigate", help="stage: evidence bundle for one regressed fact")
     s.add_argument("job"); s.add_argument("fact")
 
+    g = sub.add_parser("guided", help="human-in-the-loop tests, one at a time")
+    gs = g.add_subparsers(dest="gcmd", required=True)
+    x = gs.add_parser("next"); x.add_argument("job"); x.add_argument("--label")
+    x = gs.add_parser("record"); x.add_argument("job"); x.add_argument("test")
+    x.add_argument("result", choices=["pass", "fail", "na", "skip"]); x.add_argument("--note", default="")
+    x.add_argument("--label")
+    x = gs.add_parser("start-soak"); x.add_argument("job")
+    x = gs.add_parser("finish-soak"); x.add_argument("job"); x.add_argument("--label")
+    gs.add_parser("list", help="every guided test and the requirement map")
     t = sub.add_parser("tools", help="fetch verified external tools into tools/vendor/")
     ts = t.add_subparsers(dest="tcmd", required=True)
     ts.add_parser("list")
@@ -175,7 +185,7 @@ def _dispatch(a) -> int:
         emit(jobs.human_done(a.job, a.note)); return EXIT_OK
     if a.cmd == "snapshot":
         from .snapshot import capture
-        emit(capture(a.device, a.label)); return EXIT_OK
+        emit(capture(a.device, a.label, active=not a.passive)); return EXIT_OK
     if a.cmd == "diff":
         from .diff import run_diff, summary_lines
         r = run_diff(a.device, a.baseline, a.candidate)
@@ -247,6 +257,22 @@ def _dispatch(a) -> int:
             r = stages.evaluate(a.job); emit(r)
             return EXIT_OK if r["verdict"] == "PASS" else EXIT_VERDICT_FAIL
         emit(stages.investigate(a.job, a.fact)); return EXIT_OK
+    if a.cmd == "guided":
+        from . import stages
+        if a.gcmd == "next":
+            emit(stages.guided_next(a.job, a.label))
+        elif a.gcmd == "record":
+            emit(stages.guided_record(a.job, a.test, a.result, a.note, a.label))
+        elif a.gcmd == "start-soak":
+            emit(stages.soak_start(a.job))
+        elif a.gcmd == "finish-soak":
+            emit(stages.soak_finish(a.job, a.label))
+        else:
+            from . import coverage, guided
+            emit({"tests": [{k: t[k] for k in ("id", "area", "title")} for t in guided.TESTS],
+                  "requirements": {k: {"text": v[0], "level": v[1], "checks": v[3]}
+                                   for k, v in coverage.REQUIREMENTS.items()}})
+        return EXIT_OK
     if a.cmd == "tools":
         from . import tools
         if a.tcmd == "list":

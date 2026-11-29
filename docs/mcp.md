@@ -19,6 +19,9 @@ Start it with `./rl-mcp --profile maintainer|consumer` (stdio). Claude Code pick
 | `download_flash(job, partition, source, decision)` | ✓ | ✓ | Samsung: recovery or vbmeta via Heimdall, digest-checked, stock rollback kept |
 | `download_verify(job)` | ✓ | ✓ | after the button press: in the new recovery? fastbootd answers? |
 | `evaluate(job)` | ✓ | ✓ | candidate snapshot + diff vs baseline + attaches the outcome to the flash decision |
+| `guided_next(job, label?)` | ✓ | ✓ | the next human-in-the-loop test (one at a time; adb-decidable ones recorded automatically) |
+| `guided_record(job, test_id, result, note)` | ✓ | ✓ | record pass / fail / na / skip; returns the next test |
+| `soak_start(job)` / `soak_finish(job)` | ✓ | ✓ | deep-sleep test on battery (PWR-01) |
 | `record_outcome(...)` | ✓ | ✓ | outcome for a decision |
 | `read_artifact(path, start, lines)` | ✓ | ✓ | a slice of a file under work/ devices/ jobs/ refs/ research/ docs/ rules/ |
 | `human(job, instructions)` | ✓ | ✓ | HUMAN.md |

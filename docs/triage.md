@@ -82,3 +82,23 @@ Record them, then find the mismatch they point at: a vendor service with no matc
 ## When nothing in the logs explains it
 
 Diff the raw snapshot file for that fact (`work/snapshots/<id>/<label>-*/<key>.txt`) between stock and candidate, and compare the dossier's files for that subsystem with what the image ships. Write down what you checked, even when it found nothing. The next session reads it.
+
+## Behaviour and stability facts
+
+| Fact | What it means | Leads |
+|---|---|---|
+| `init_services` not_running | a vendor service that runs on stock is stopped or restarting | `investigate`: crash log and `hal_died`/`linker` signatures. A missing library is usually a VNDK/APEX version gap (catalog §1i) |
+| `crashing_processes` / `dropbox_crashes` new | a process crashes only on the candidate | the crash buffer in the raw snapshot. SystemUI crashes with Bluetooth media: phh wiki "Show media recommendations" |
+| `avc_denials` new | SELinux denies something stock allowed | the signature names source and target types. Look for a TrebleDroid sepolicy fix before an exception |
+| `client_composition_active` appeared, `ui_*` / `sf_*_missed_delta` worse | all layers on the GPU, missed frames | A04e session: TrebleDroid's GL backpressure toggle made it worse there. Compare HWC composer HAL version and `gles_renderer`; refresh-rate and backpressure props in catalog §1d |
+| `inset_frames` / `resource_values` differ | status bar or cutout misplaced | `stock_value_overlays` (generic) |
+| `validated_transports` lost | connected without internet | `settings get global restricted_networking_mode` (phh wiki); BPF on old kernels (TrebleDroid #228, #239) |
+| `sim_states` lost, `voice_reg` lost | SIM slot or radio down | MTK: EAIC rewrite (TrebleDroid #200); radio log `logcat -b radio` |
+| `wifi_scan_count` lost, `wifi_bands_seen` missing 5 | Wi-Fi radio or band overlay | `config_wifi_dual_band_support`, `persist.sys.overlay.wifi5g` (catalog §1f) |
+| `camera_opened_ids` missing | the default camera app can't open a lens | catalog §1b (aux cameras, SYSTEM_CAMERA) |
+| `hw_encoder_ok` lost | MediaCodec hardware encoder fails | `hals` for media.c2 / omx; linker signatures |
+
+## Log signatures that name the cause
+
+- `patchlevel_rollback` and `data_unlock_failed` together: the candidate reports an older patch level than the keys on userdata. Pick a GSI with a newer `security_patch` (intake's `spl` check says which), or record a wipe decision. Never retry the same image without one of the two.
+- `boot_failure` with `HASH_MISMATCH`: vbmeta verification isn't disabled (Samsung: `download-flash vbmeta --source vbmeta-off`).

@@ -288,6 +288,56 @@ Opt-in anonymous aggregation per model+firmware feeds the public compatibility l
 
 ---
 
+### 5c. Test-suite sources (sweep 2026-11-29)
+
+These sources drive `freehop/coverage.py`. Each requirement there cites them by key.
+
+- **LineageOS device support requirements** ([charter](https://raw.githubusercontent.com/LineageOS/charter/main/device-support-requirements.md)) is the most complete list of what must work, each item marked MUST, SHOULD or MAY:
+  - media, in-call and speaker audio, plus every audio output stock supports
+  - RIL calls and data; emergency calling with a SIM
+  - hardware-backed encryption where stock had it
+  - Wi-Fi with the same MAC as stock; hotspot
+  - MTP and USB tethering
+  - GPS
+  - Bluetooth with the same MAC as stock
+  - front and rear cameras, all lenses (SHOULD); video recording
+  - hardware codecs
+  - same resolution as stock (density SHOULD)
+  - NFC, fingerprint, SD card
+  - accelerometer, gyroscope, proximity and light sensors
+  - SELinux enforcing
+  - no "screen of death", no abnormal battery drain
+- **phh / TrebleDroid "Common Issues and fixes"** ([wiki](https://github.com/phhusson/treble_experimentations/wiki/Common-Issues-and-fixes)), the fixes as quoted there:
+  - no in-call audio: disable A2DP offload, or "Disable Voice Call In"
+  - low maximum brightness: alternate backlight scale, `persist.sys.qcom-brightness`
+  - wired headset not detected: `persist.sys.overlay.devinputjack true`
+  - fingerprint settings crash: disable the setup wizard
+  - fingerprint not detected: `persist.sys.phh.fingerprint.nocleanup true`
+  - high refresh rate: the force option
+  - Bluetooth connects then disconnects, or crashes SystemUI: A2DP offload; "Show media recommendations"
+  - AOD: "Force always on display"
+  - no internet at all: `settings put global restricted_networking_mode 0`
+- **TrebleDroid issues** ([tracker](https://github.com/TrebleDroid/treble_experimentations/issues)):
+  - #200: MediaTek incoming calls never ring. The cause given is `rw-system.sh` rewriting `AT+EAIC=2` to `=3` in `libmtk-ril.so`, so the IMS stack never sees the incoming call. Proposed, not merged.
+  - #240 and #235: Qualcomm incoming SMS lost with the screen off.
+  - #228: MT6761 BPF broken on 15+, so no Wi-Fi.
+  - #239: VPN connect crashes system_server on a 4.14 kernel.
+  - #237: Adreno vs a 4.19 kgsl causes a watchdog soft-reboot loop.
+  - #225: sec_tsp touch dead after wake.
+  - #234: Xiaomi MTK UDFPS enrolment times out.
+  - #218: the screen lock never registers.
+  - #233: the 3.5 mm jack gives error -38.
+- **XDA:** the forum blocks automated fetches (HTTP 403), so only search snippets were read. **Unverified** beyond the snippets:
+  - the A04e GSI thread: incoming SMS fail on GSIs 12-14, SIM 2 data partial, a misaligned status bar, TWRP touch issues
+  - "Current bugs on phh GSIs": VoLTE, SMS receive, UDFPS, macro and ultrawide cameras, launcher lag at 90 Hz
+  - "SIM and service issues": signal flapping, no 4G/5G
+- **Deep sleep:** measured as the screen-off uptime/realtime share from `dumpsys batterystats`. The pattern of a wakeup source aborting every suspend comes from [sonim-xp8-gsi #41](https://github.com/ndoo/sonim-xp8-gsi/issues/41). USB keeps many phones awake, so the measurement runs on battery.
+- **First A04e session:** all four were found by hand. Each now has its own check:
+  - display insets, detected by `resource_values` and `inset_frames`
+  - in-call audio route, by the guided test AUD-02
+  - the KeyMint patch-level rollback, by preflight `spl` and the `patchlevel_rollback` signature
+  - all-client composition with GPU deadline misses, by the probe `client_composition_active` and `sf_*_missed_delta`
+
 ## 6. Unverified / open questions
 
 - Licence and provenance of the phh-hosted IMS APKs (`ims-caf-u`, `ims-mtk-u`, …). The `-resigned` naming plus the TrebleDroid trusted-cert patch (https://github.com/TrebleDroid/platform_frameworks_base/commit/a4b66a0c6c) suggest these are re-signed OEM binaries. If so, a distro cannot redistribute them. Floss IMS `me.phh.ims`: licence file not checked.

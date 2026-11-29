@@ -27,6 +27,10 @@ Build the dossier (next section) **before** the baseline. The snapshot resolves 
 
 **Done when** a stock snapshot exists and stock-vs-stock passes.
 
+## guided tests on stock (optional, recommended)
+
+With stock still on the phone, run `guided_next <job>` (label: the baseline) until done. Each candidate failure is then compared with what stock really did. docs/testing.md has the layers.
+
 ## dossier
 
 1. The human provides the stock firmware archive (for Samsung, the zip with `AP_*.tar.md5`). Put it under `firmware/` (untracked).
@@ -112,6 +116,10 @@ A regression is closed when either:
 Needing framework code (Pipeline 1) is a wall *for this image*. Record it with the patch it would need, cited from `refs/`.
 
 **Done when** every regression is closed or has used its three attempts with a give-up decision.
+
+## guided tests on the candidate
+
+After `evaluate` passes, run `guided_next` one test at a time and record each result with `guided_record`. Tests that adb can decide are recorded for you. PWR-01 needs `soak_start`, an hour on battery with the screen off, then `soak_finish`. `finish` refuses while guided tests regress.
 
 ## report
 

@@ -14,6 +14,17 @@ from .common import WORK, jdump, lab_device, stamp
 from .device import adb_bin, adb_state, shell
 
 SIGNATURES: list[tuple[str, re.Pattern]] = [
+    # specific root causes first: a line counts only toward its first matching signature
+    # the candidate reports an older patch level than the keys on userdata were bound to
+    ("patchlevel_rollback", re.compile(r"(os_)?patch_?level\S*\s*\(\d+\)\s*>\s*\S*patch_?level|"
+                                       r"check_key_os_version_patchlevels failed|KEY_REQUIRES_UPGRADE|"
+                                       r"ROLLBACK_RESISTANCE|ErrorCode::INVALID_KEY_BLOB", re.I)),
+    ("data_unlock_failed", re.compile(r"init_user0_failed|read_key failed in mountFstab|"
+                                      r"decryptWithKeystoreKey failed|fscrypt.*(fail|error)|"
+                                      r"Failed to (unlock|prepare) user", re.I)),
+    ("boot_failure", re.compile(r"Rebooting into recovery|HASH_MISMATCH|"
+                                r"reboot,(?:bootloader|recovery)|watchdog.*soft-?reboot|"
+                                r"system_server.*(watchdog|died)", re.I)),
     ("java_crash", re.compile(r"FATAL EXCEPTION|AndroidRuntime.*(Exception|Error)")),
     ("native_crash", re.compile(r"Fatal signal \d+|\*\*\* \*\*\* \*\*\*|Abort message:|backtrace:")),
     ("missing_class_or_method", re.compile(r"ClassNotFoundException|NoClassDefFoundError|"

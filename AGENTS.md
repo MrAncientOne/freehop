@@ -14,14 +14,14 @@ Every statement you act on rests on **evidence**: an artifact you can name by pa
 
 - Property names, overlay keys, HAL names, package names and file paths are **copied** from evidence. If you can't find one with `grep -rn` in `refs/`, the dossier or the device, it is **unverified**. Say so, and keep it out of packages and rules until a test confirms it.
 - Ranking when sources disagree: what the device and its firmware show > `refs/` source > `research/gsi-quirk-catalog.md` citations > primary web docs. Recollection alone never counts.
-- The **verdict** comes from `evaluate` / `./rl diff` (PASS, or FAIL = exit 4) and `wait` / `./rl wait-boot`. Report a feature as working only when a verdict says so.
+- The **verdict** comes from the tools: `intake` (preflight), `evaluate` / `./rl diff` (PASS, or FAIL = exit 4), `wait` / `./rl wait-boot`, and the guided tests (`guided_next` / `guided_record`, docs/testing.md). Report a feature as working only when a verdict says so.
 - `research/gsi-quirk-catalog.md` is large: `grep` it for the quirk you're on instead of reading it whole.
 
 ## Generalise first
 
 A fix is only as good as the next phone it works on. Climb this ladder and stop at the first rung that works. Record the rung as the decision's `scope`; the tools refuse a package change or rule without one.
 
-1. **Detector.** When something was wrong and the snapshot/diff didn't flag it, the detector has the gap. That includes when the human had to point you at it. Widen the generic facts or tests in `freehop/` first, so the diff shows the regression on its own, for every device. Then fix. (Example: the A04e status bar and cutout came from stock overlays. The diff now compares every resource the stock overlays set.)
+1. **Detector.** When something was wrong and the snapshot/diff didn't flag it, the detector has the gap. That includes when the human had to point you at it. Add the requirement to `freehop/coverage.py`, widen the generic facts, probes or guided tests, and add a test with the real output as a fixture. The checks then show the regression on their own, for every device. Then fix. (Example: the A04e status bar and cutout came from stock overlays. The diff now compares every resource the stock overlays set.)
 2. **Generic mechanism** (`scope: generic`): derived from stock evidence by code that works for any device. Examples: `stock_value_overlays` for resource regressions, carrying a stock system-side app by its role, a fix in `freehop/` itself.
 3. **Family rule** (`scope: family`): keyed on facts many devices share (SoC platform, HAL instances, vendor API level, a system-side app's presence). Never keyed on model, device name or fingerprint.
 4. **Device entry** (`scope: device`): the **last resort**. Use it only when rungs 2 and 3 provably can't express the fix. `why_not_general` must name what was tried or ruled out, with evidence. It never goes into the shared base, and code in `freehop/` never branches on a device.
@@ -67,6 +67,7 @@ No signing keys exist in this proof of concept. `work/keys/` holds only a throwa
 ## Docs
 
 - `docs/workflow.md`: the proof-of-concept loop, step by step. Read it at session start and whenever a step ends.
+- `docs/testing.md`: what the suite checks (preflight, passive, active, guided), and how to add a check when something slipped through.
 - `docs/triage.md`: when a boot fails or the diff shows a regression.
 - `docs/package-format.md`: when writing `devices/<id>/package/` (files, props, overlays) or diff exceptions.
 - `docs/rules.md`: when a decision has repeated with the same inputs and outcome, to turn it into a rule.

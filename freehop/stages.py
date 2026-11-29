@@ -148,9 +148,81 @@ def intake(job: str, device: str, firmware: str | None = None, image: str | None
             out["image"]["vendor_api_level"] = dz.get("vendor_api_level")
             out["image"]["check"] = ("compare the image's Android version with the vendor API level "
                                      "(research catalog §1i, compatibility window)")
+        spl = spl_check(device, c["props"].get("ro.build.version.security_patch"))
+        if spl:
+            out["image"]["spl"] = spl
         if c["type"] == "not-gsi":
             out["refused"] = "not a GSI; ask the human for another image"
     return out
+
+
+def spl_check(device: str, image_spl: str | None) -> dict | None:
+    """Preflight: KeyMint binds userdata keys to the newest patch level that has booted with them.
+    A candidate reporting an older one cannot unlock /data (A04e: key_os_patchlevel(202504) >
+    os_patchlevel(202503), init_user0_failed). Newest known = stock dossier and every snapshot."""
+    if not image_spl:
+        return None
+    # a userdata wipe resets the binding: only boots after the latest wipe count
+    last_wipe = ""
+    for sp in JOBS.glob("*/state.json"):
+        stj = jload(sp)
+        if stj.get("device") == device:
+            for h in stj.get("history", []):
+                if "wiped userdata" in h.get("note", "") or h.get("step") == "wipe":
+                    last_wipe = max(last_wipe, h.get("at", ""))
+    seen = []
+    dz = jload(device_dir(device) / "dossier.json", default={})
+    if not last_wipe and (dz.get("props") or {}).get("ro.build.version.security_patch"):
+        seen.append(("stock firmware", dz["props"]["ro.build.version.security_patch"]))
+    for p in sorted((device_dir(device) / "snapshots").glob("*.json")):
+        snap = jload(p)
+        v = (snap.get("facts") or {}).get("system_spl")
+        if v and snap.get("taken", "") > last_wipe:
+            seen.append((f"snapshot {p.stem}", v))
+    if not seen:
+        return {"image": image_spl, "status": "unknown",
+                "note": "no stock patch level known yet; build the dossier or take the baseline"}
+    newest_src, newest = max(seen, key=lambda s: s[1])
+    if image_spl[:7] >= newest[:7]:   # KeyMint compares YYYYMM for the OS patch level
+        return {"image": image_spl, "newest_booted": newest, "status": "ok"}
+    return {"image": image_spl, "newest_booted": newest, "from": newest_src, "status": "older",
+            "consequence": "the keys on userdata were bound to a newer patch level: this image will "
+                           "fail to unlock /data (KeyMint rollback check) unless userdata is wiped",
+            "options": ["ask the human for a GSI build with security_patch >= " + newest,
+                        "or record a wipe decision before deploy (data loss: say so to the human)"]}
+
+
+def _merge_behaviour(dev: str, label: str, recheck: str) -> list[str]:
+    """Behaviour facts (jank, missed frames, new denials or crashes, boot time) vary run to run.
+    The baseline keeps the worse of the two stock runs for each, so a candidate is held to what
+    stock actually does, and the stability check judges only the structural facts."""
+    from .diff import FACT_RULES
+    snaps = device_dir(dev) / "snapshots"
+    A, B = jload(snaps / f"{label}.json"), jload(snaps / f"{recheck}.json")
+    fa, fb = A["facts"], B["facts"]
+    noisy = []
+    for fact, (kind, _) in FACT_RULES.items():
+        k = kind[0] if isinstance(kind, tuple) else kind
+        x, y = fa.get(fact), fb.get(fact)
+        if k == "numeric_high" and x is not None and y is not None:
+            fa[fact] = fb[fact] = max(x, y)
+        elif k == "set_new" and x is not None and y is not None:
+            fa[fact] = fb[fact] = sorted(set(x) | set(y))
+        elif k == "counts_new" and x is not None and y is not None:
+            fa[fact] = fb[fact] = {t: max(x.get(t, 0), y.get(t, 0)) for t in set(x) | set(y)}
+        elif k in ("nonzero", "bool_bad") or fact in ("camera_opened_ids", "wifi_bands_seen"):
+            if x != y:   # environment-dependent: keep the better stock result as the bar
+                better = y if (k == "bool_bad" and x) or (k != "bool_bad" and not x) else x
+                if fact in ("camera_opened_ids", "wifi_bands_seen") and x and y:
+                    better = sorted(set(x) | set(y))
+                fa[fact] = fb[fact] = better
+        else:
+            continue
+        if x != y:
+            noisy.append(fact)
+    jdump(A, snaps / f"{label}.json")
+    jdump(B, snaps / f"{recheck}.json")
+    return noisy
 
 
 def capture_baseline(job: str, label: str) -> dict:
@@ -165,6 +237,7 @@ def capture_baseline(job: str, label: str) -> dict:
                       "the baseline must include the stock resource values to compare against")
     a = capture(dev, label)
     b = capture(dev, f"{label}-recheck")
+    noisy = _merge_behaviour(dev, label, f"{label}-recheck")
     d = run_diff(dev, label, f"{label}-recheck")
     if d["verdict"] != "PASS":
         return {"baseline": None, "stable": False, "regressions": d["regressions"],
@@ -174,7 +247,9 @@ def capture_baseline(job: str, label: str) -> dict:
     _step(job, "dossier" if not (device_dir(dev) / "dossier.json").exists() else "package",
           f"baseline {label} captured and stable")
     return {"baseline": label, "stable": True, "unknown_facts": a["unknown_facts"],
-            "snapshot": _rel(a["snapshot"])}
+            "varied_between_stock_runs": noisy, "snapshot": _rel(a["snapshot"]),
+            "next": "optionally run the guided tests on stock (guided_next) so candidate failures "
+                    "are compared with what stock did; then build the package"}
 
 
 # ---- prepare ------------------------------------------------------------------
@@ -308,6 +383,14 @@ def run_deploy_blocking(job: str, flash_decision: str, wipe_decision: str | None
 
 # ---- evaluate ---------------------------------------------------------------------
 
+def _guided_summary(job: str, dev: str, base: str, label: str) -> dict:
+    from . import guided
+    stock = _facts(dev, base)
+    r = guided.next_test(dev, label, stock, _facts(dev, label), base)
+    return {"pending": r["pending"], "total": r["total"],
+            "next": "guided_next (one test at a time) once the structural diff passes"}
+
+
 def evaluate(job: str) -> dict:
     from .diff import run_diff
     from .snapshot import capture
@@ -338,8 +421,75 @@ def evaluate(job: str) -> dict:
             "truncated": max(0, len(regs) - MAX_REGRESSIONS_SHOWN),
             "diff": _rel(d["written"]),
             "open_change_decisions": [x["id"] for x in pending_change],
+            "guided": _guided_summary(job, dev, base, label),
             "next": "record_outcome for each open change decision, then investigate"
             if pending_change else ("finish" if d["verdict"] == "PASS" else "investigate")}
+
+
+# ---- guided tests (human-in-the-loop, one at a time) -----------------------------------
+
+def _labels(job: str, label: str | None) -> tuple[str, str, str]:
+    st = _st(job)
+    base = st.get("baseline")
+    if not base:
+        raise RLError("no baseline; capture_baseline on stock first")
+    return st["device"], base, label or st.get("candidate") or base
+
+
+def _facts(dev: str, label: str) -> dict:
+    p = device_dir(dev) / "snapshots" / f"{label}.json"
+    return (jload(p).get("facts") or {}) if p.exists() else {}
+
+
+def guided_next(job: str, label: str | None = None) -> dict:
+    """The next guided test for the current candidate (or stock, before any candidate)."""
+    from . import guided
+    dev, base, lab = _labels(job, label)
+    stock = _facts(dev, base)
+    cand = _facts(dev, lab) if lab != base else None
+    r = guided.next_test(dev, lab, stock, cand, base if lab != base else None)
+    r["label"] = lab
+    if r["next"] is None:
+        r["done"] = guided.compare(dev, base, lab, stock) if lab != base else "stock tests recorded"
+    return r
+
+
+def guided_record(job: str, test_id: str, result: str, note: str = "", label: str | None = None) -> dict:
+    from . import guided
+    dev, base, lab = _labels(job, label)
+    guided.record(dev, lab, test_id, result, note)
+    return guided_next(job, lab)
+
+
+def soak_start(job: str) -> dict:
+    """PWR-01: reset battery stats; the human unplugs and leaves the screen off for an hour."""
+    dev = _st(job)["device"]
+    from .device import shell
+    serial = lab_device(dev)["serial"]
+    shell(serial, "dumpsys batterystats --reset")
+    jdump({"started": now()}, WORK / "soak" / dev / "started.json")
+    return {"started": True, "human": "unplug USB, screen off, leave it at least 1 hour, plug back in, "
+                                      "then soak_finish"}
+
+
+def soak_finish(job: str, label: str | None = None) -> dict:
+    from . import guided
+    from .device import shell
+    dev, base, lab = _labels(job, label)
+    serial = lab_device(dev)["serial"]
+    _, text = shell(serial, "dumpsys batterystats", timeout=180)
+    (WORK / "soak" / dev).mkdir(parents=True, exist_ok=True)
+    raw = WORK / "soak" / dev / f"{lab}-batterystats.txt"
+    raw.write_text(text)
+    m = guided.parse_batterystats(text)
+    if not m["screen_off_s"] or m["screen_off_s"] < 1800:
+        return {"soak": m, "result": None, "note": "less than 30 min screen off on battery; repeat"}
+    stock = guided.results(dev, base).get("PWR-01", {}).get("evidence", "")
+    ok = m["awake_share"] is not None and m["awake_share"] < 0.10
+    note = f"awake {m['awake_share']:.1%} of {m['screen_off_s'] / 3600:.1f} h screen off, " \
+           f"{m['discharge_screen_off_mah']} mAh"
+    guided.record(dev, lab, "PWR-01", "pass" if ok else "fail", note, _rel(raw))
+    return {"soak": m, "result": "pass" if ok else "fail", "stock_evidence": stock or None}
 
 
 # ---- investigate --------------------------------------------------------------------
@@ -350,7 +500,22 @@ FACT_RAW = {"camera_ids": "camera", "camera_count": "camera", "sensor_types": "s
             "fingerprint_service": "fingerprint", "fingerprint_sensor_types": "fingerprint",
             "vibrator_service": "vibrator", "wifi_enabled": "wifi", "bluetooth_enabled": "bluetooth",
             "nfc_service": "nfc", "battery_present": "battery", "features": "features",
-            "hals": "services", "services": "services"}
+            "hals": "services", "services": "services",
+            "display_size": "wm", "display_density": "wm", "inset_frames": "window",
+            "client_composition": "surfaceflinger", "gles_renderer": "surfaceflinger",
+            "crashing_processes": "crash_log", "avc_denials": "avc", "boot_ms": "boot_events",
+            "dropbox_crashes": "dropbox", "validated_transports": "connectivity",
+            "tetherable": "tethering", "emergency_numbers": "emergency",
+            "location_providers": "location", "gnss_hardware": "location", "input_devices": "input",
+            "volumes": "storage", "suspend_success": "suspend", "wifi_mac_hash": "macs",
+            "bt_mac_hash": "macs", "bt_profiles": "bt_profiles", "init_services": "getprop",
+            "crypto_state": "getprop", "crypto_type": "getprop", "metadata_encryption": "getprop",
+            "sim_states": "getprop", "resource_values": "resources",
+            **{k: "probes" for k in ("ui_janky_pct_settings", "ui_janky_pct_shade", "ui_p90_ms_settings",
+                                     "ui_p90_ms_shade", "sf_gpu_missed_delta", "sf_hwc_missed_delta",
+                                     "client_composition_active", "wifi_scan_count", "wifi_bands_seen",
+                                     "wifi_enable_ok", "bt_enable_ok", "nfc_enable_ok",
+                                     "camera_opened_ids", "hw_encoder_ok", "vibrator_cmd_ok")}}
 FACT_SIGNATURES = {"camera": ["camera", "service_missing", "hal_died", "permission",
                               "missing_class_or_method"],
                    "telephony": ["service_missing", "hal_died", "java_crash"],
@@ -524,8 +689,16 @@ def finish(job: str) -> dict:
         if d["action"] == "package-change" and (d.get("outcome") or {}).get("result") == "pass":
             groups.setdefault((d.get("feature"), d["choice"]), []).append(d["id"])
     cands = [{"feature": f, "choice": c, "decisions": ids} for (f, c), ids in groups.items()]
+    st = _st(job)
+    g = None
+    if st.get("baseline") and st.get("candidate"):
+        from . import guided
+        g = guided.compare(st["device"], st["baseline"], st["candidate"], _facts(st["device"], st["baseline"]))
+        if g["verdict"] == "FAIL":
+            raise RLError(f"guided tests regressed: {[x['test'] for x in g['regressions']]}; "
+                          "triage them or record give-up decisions first", 4)
     _step(job, "done", "finished")
-    return {"report": _rel(r["report"]), "rule_candidates": cands,
+    return {"report": _rel(r["report"]), "rule_candidates": cands, "guided": g,
             "next": "add per-feature verdicts to REPORT.md; propose rules for candidates with a cited source"}
 
 

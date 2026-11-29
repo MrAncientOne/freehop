@@ -1,0 +1,31 @@
+# Testing a candidate against stock
+
+The verdict comes from the same checks run on the stock phone and on every candidate. There are four layers, cheapest first. A candidate is done when all four pass.
+
+| Layer | Where | Who | What |
+|---|---|---|---|
+| Preflight | `intake` | tool | the image's patch level against the newest one that booted with this userdata (`spl`) |
+| Passive facts | `snapshot.py`, `detectors.py` | tool | read-only adb: HALs, features, cameras, sensors, audio devices, display size and density, status bar and cutout frames, OEM overlay values, composition type, crash buffer, SELinux denials, dropbox crashes, vendor services that stopped running, validated networks, tethering types, emergency numbers, GNSS, input devices, volumes, encryption, SIM slots, MAC hashes |
+| Active probes | `probes.py` | tool | short, reversible actions: the UI workload (janky %, p90, missed GPU/HWC frames), a Wi-Fi scan with bands, Bluetooth and NFC switch-on, camera open, hardware encoder, vibrator |
+| Guided tests | `guided.py` | human + tool | calls, SMS, audio paths, camera lenses, GPS outdoors, NFC tap, MTP, tethering, fingerprint, sleep on battery, and more; only for hardware stock has |
+
+`coverage.py` maps every requirement to the checks that catch it, with sources: the LineageOS device support requirements, the phh/TrebleDroid wiki and issues, XDA threads, and the first A04e session. `tests/test_coverage` fails if any requirement has no check or any check serves no requirement.
+
+## Running it
+
+- `capture_baseline` takes two stock snapshots, passive and active. Behaviour facts (jank, missed frames, new denials or crashes, boot time) keep the worse of the two runs, and the stability check judges only the structural facts. `./rl snapshot <id> --label x --passive` skips the probes.
+- The guided tests on stock are **optional but recommended**: `guided_next` with the stock label. A candidate failure counts as a regression unless the same test failed (or was `na`) on stock.
+- `evaluate` runs the passive and active layers and reports how many guided tests are pending.
+- After the structural diff passes, run `guided_next` until it returns no next test. It gives **one test at a time**, and tests adb can decide are recorded automatically (SIM slots, emergency numbers, Wi-Fi validated, status bar frames, encryption, SD card, system-level crashes). Show the human `steps` and `passes`, then record it with `guided_record`. A fail needs a note saying what the human saw or heard.
+- PWR-01 (deep sleep): `soak_start`, then the phone sits on battery with the screen off for at least an hour, then `soak_finish`. It reads the screen-off awake share from batterystats. USB keeps many phones awake, so this can't run plugged in.
+- `finish` refuses while guided tests regress.
+
+## Safety rules for probes and tests
+
+- Probes restore what they change: screen timeout, radios they switched on, apps they opened. They write only `/data/local/tmp/freehop-*`.
+- Nothing places calls, sends messages or dials emergency numbers. Emergency numbers are checked as a list; `tests/test_probes_guided` enforces that.
+- MAC addresses are stored only as salted hashes, with the salt in untracked `work/`.
+
+## When something slips through
+
+When a regression is found that no layer caught (or the human had to point at it), add the requirement and its source to `coverage.py`, then the detector or guided test, then a test with the real output as a fixture (`tests/fixtures/`). Fix it only after that. This is rung 1 of the ladder in AGENTS.md, Generalise first.

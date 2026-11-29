@@ -120,6 +120,30 @@ def build(profile: str) -> MCPServer:
         return await _call(stages.evaluate, job)
 
     @srv.tool()
+    async def guided_next(job: str, label: str | None = None) -> dict[str, Any]:
+        """The next human-in-the-loop test (one at a time; checks adb can decide are recorded
+        automatically). Show the human `steps` and `passes`, then guided_record. label defaults
+        to the current candidate, or stock before any candidate."""
+        return await _call(stages.guided_next, job, label)
+
+    @srv.tool()
+    async def guided_record(job: str, test_id: str, result: str, note: str = "",
+                            label: str | None = None) -> dict[str, Any]:
+        """Record pass | fail | na | skip for a guided test (a fail needs a note of what the human
+        saw or heard). Returns the next test."""
+        return await _call(stages.guided_record, job, test_id, result, note, label)
+
+    @srv.tool()
+    async def soak_start(job: str) -> dict[str, Any]:
+        """PWR-01 deep-sleep test: reset battery stats; then the human unplugs for an hour."""
+        return await _call(stages.soak_start, job)
+
+    @srv.tool()
+    async def soak_finish(job: str, label: str | None = None) -> dict[str, Any]:
+        """After the hour on battery: read screen-off awake share and drain, record PWR-01."""
+        return await _call(stages.soak_finish, job, label)
+
+    @srv.tool()
     async def record_outcome(job: str, decision: str, result: str, evidence: list[str],
                              note: str = "") -> dict[str, Any]:
         """Record what a decision led to. result: pass | fail | partial | abandoned."""

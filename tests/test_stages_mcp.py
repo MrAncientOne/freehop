@@ -48,6 +48,8 @@ class Sandbox(unittest.TestCase):
         from freehop import diff, inject, logs
         mods += [(inject, "WORK", t / "work"), (inject, "JOBS", t / "jobs"),
                  (logs, "WORK", t / "work"), (diff, "WORK", t / "work")]
+        from freehop import probes
+        mods += [(probes.time, "sleep", lambda s: None)]
         self.patches = [mock.patch.object(m, n, v) for m, n, v in mods]
         for p in self.patches:
             p.start()

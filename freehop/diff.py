@@ -29,6 +29,54 @@ FACT_RULES: dict[str, tuple[str, str]] = {
     "battery_present": ("bool", "regression"),
     # values of every resource the stock OEM overlays change (dossier overlay_keys)
     "resource_values": ("map", "regression"),
+    "selinux": ("equal", "regression"),       # Enforcing on stock must stay Enforcing
+    # detectors.py (passive)
+    "display_size": ("equal", "regression"),
+    "display_density": ("equal", "regression"),
+    "inset_frames": ("map", "regression"),
+    "client_composition": ("bool_bad", "info"),
+    "gles_renderer": ("equal", "regression"),
+    "crashing_processes": ("set_new", "regression"),
+    "avc_denials": ("set_new", "regression"),
+    "boot_ms": (("numeric_high", 1.5, 10000), "regression"),
+    "dropbox_crashes": ("counts_new", "regression"),
+    "validated_transports": ("set", "regression"),
+    "tetherable": ("set", "regression"),
+    "emergency_numbers": ("set", "regression"),
+    "location_providers": ("set", "regression"),
+    "gnss_hardware": ("bool", "regression"),
+    "input_devices": ("set", "regression"),
+    "volumes": ("set", "regression"),
+    "suspend_success": ("info_only", "info"),
+    "wifi_mac_hash": ("equal", "regression"),
+    "bt_mac_hash": ("equal", "regression"),
+    "bt_profiles": ("set", "regression"),
+    "init_services": ("services_running", "regression"),
+    "crypto_state": ("equal", "regression"),
+    "crypto_type": ("equal", "regression"),
+    "metadata_encryption": ("equal", "regression"),
+    "sim_states": ("ready_slots", "regression"),
+    "network_types": ("info_only", "info"),
+    "usb_config": ("info_only", "info"),
+    "system_spl": ("info_only", "info"),
+    "vendor_spl": ("info_only", "info"),
+    "a2dp_offload_disabled": ("info_only", "info"),
+    # probes.py (active)
+    "ui_janky_pct_settings": (("numeric_high", 1.25, 10), "regression"),
+    "ui_janky_pct_shade": (("numeric_high", 1.25, 10), "regression"),
+    "ui_p90_ms_settings": (("numeric_high", 1.3, 8), "regression"),
+    "ui_p90_ms_shade": (("numeric_high", 1.3, 8), "regression"),
+    "sf_gpu_missed_delta": (("numeric_high", 1.5, 20), "regression"),
+    "sf_hwc_missed_delta": (("numeric_high", 1.5, 20), "regression"),
+    "client_composition_active": ("bool_bad", "regression"),
+    "wifi_scan_count": ("nonzero", "regression"),
+    "wifi_bands_seen": ("set", "regression"),
+    "wifi_enable_ok": ("bool", "regression"),
+    "bt_enable_ok": ("bool", "regression"),
+    "nfc_enable_ok": ("bool", "regression"),
+    "camera_opened_ids": ("set", "regression"),
+    "hw_encoder_ok": ("bool", "regression"),
+    "vibrator_cmd_ok": ("bool", "regression"),
 }
 
 
@@ -58,6 +106,32 @@ def compare(base: dict, cand: dict, exceptions: list[dict] | None = None) -> dic
             for key in sorted(set(b) & set(c)):
                 if b[key] != c[key]:
                     findings.append(_finding(fact, "differs", sev, f"{key}: {b[key]} -> {c[key]}",
+                                             exceptions))
+        elif kind == "set_new":   # things that appear only on the candidate are the problem
+            for item in sorted(set(c) - set(b)):
+                findings.append(_finding(fact, "new", sev, item, exceptions))
+        elif kind == "equal" and b != c:
+            findings.append(_finding(fact, "differs", sev, f"{b} -> {c}", exceptions))
+        elif kind == "bool_bad" and b is False and c is True:
+            findings.append(_finding(fact, "appeared", sev, f"{b} -> {c}", exceptions))
+        elif kind == "nonzero" and b and not c:
+            findings.append(_finding(fact, "lost", sev, f"{b} -> {c}", exceptions))
+        elif isinstance(kind, tuple) and kind[0] == "numeric_high" and c > b * kind[1] + kind[2]:
+            findings.append(_finding(fact, "worse", sev, f"{b} -> {c}", exceptions))
+        elif kind == "counts_new":
+            for tag in sorted(c):
+                if c[tag] > b.get(tag, 0):
+                    findings.append(_finding(fact, "new", sev, f"{tag}: {b.get(tag, 0)} -> {c[tag]}",
+                                             exceptions))
+        elif kind == "services_running":
+            for svc in sorted(k for k, v in b.items() if v == "running"):
+                if svc in c and c[svc] != "running":
+                    findings.append(_finding(fact, "not_running", sev, f"{svc}: {c[svc]}", exceptions))
+        elif kind == "ready_slots":
+            for i, s in enumerate(b):
+                if s == "READY" and (i >= len(c) or c[i] != "READY"):
+                    findings.append(_finding(fact, "lost", sev,
+                                             f"slot {i}: READY -> {c[i] if i < len(c) else 'absent'}",
                                              exceptions))
         elif kind == "count" and c < b:
             findings.append(_finding(fact, "fewer", sev, f"{c} < {b}", exceptions))

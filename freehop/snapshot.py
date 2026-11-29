@@ -9,6 +9,7 @@ from __future__ import annotations
 import re
 
 from .common import WORK, device_dir, jdump, lab_device, now, stamp
+from . import detectors
 from .device import parse_getprop, shell
 
 # key -> shell command. All read-only; all work as the adb shell user (no root).
@@ -128,6 +129,7 @@ def facts_from_raw(raw: dict[str, str]) -> dict:
     b = re.search(r"present:\s*(true|false)", raw.get("battery", ""))
     f["battery_present"] = (b.group(1) == "true") if b else None
     f["resource_values"] = parse_resources(raw["resources"]) if "resources" in raw else None
+    f.update(detectors.facts(raw, props))
     se = raw.get("selinux", "").strip()
     f["selinux"] = se or None
     return f
@@ -163,7 +165,7 @@ def parse_resources(text: str) -> dict | None:
     return vals or None
 
 
-def capture(device_id: str, label: str) -> dict:
+def capture(device_id: str, label: str, active: bool = True) -> dict:
     d = lab_device(device_id)
     serial = d["serial"]
     from .common import jload
@@ -172,7 +174,7 @@ def capture(device_id: str, label: str) -> dict:
     raw_dir = WORK / "snapshots" / device_id / f"{label}-{stamp()}"
     raw: dict[str, str] = {}
     exit_codes = {}
-    for key, cmd in COMMANDS.items():
+    for key, cmd in {**COMMANDS, **detectors.COMMANDS}.items():
         rc, out = shell(serial, cmd, timeout=120)
         raw[key] = out
         exit_codes[key] = rc
@@ -184,8 +186,16 @@ def capture(device_id: str, label: str) -> dict:
         exit_codes["resources"] = rc
         (raw_dir / "resources.txt").write_text(out)
     facts = facts_from_raw(raw)
+    notes = {}
+    if active:
+        from . import probes
+        pf, notes = probes.run_all(lambda c, t=120: shell(serial, c, timeout=t))
+        facts.update(pf)
+        import json
+        raw_dir.mkdir(parents=True, exist_ok=True)
+        (raw_dir / "probes.txt").write_text(json.dumps({"facts": pf, "notes": notes}, indent=1))
     doc = {"device": device_id, "label": label, "taken": now(), "raw_dir": str(raw_dir),
-           "exit_codes": exit_codes, "facts": facts}
+           "exit_codes": exit_codes, "active": active, "probe_notes": notes, "facts": facts}
     out = device_dir(device_id) / "snapshots" / f"{label}.json"
     jdump(doc, out)
     return {"snapshot": str(out), "raw_dir": str(raw_dir),

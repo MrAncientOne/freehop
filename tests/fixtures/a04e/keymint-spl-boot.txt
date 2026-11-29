@@ -1,0 +1,42 @@
+[   59.273005]  (4)[246:tz_iwlog_thread]SW> keymint [WRN] (TA_OpenSessionEntryPoint:33) Tl initialization done
+[   59.279887]  (4)[246:tz_iwlog_thread]SW> keymint [DBG] (swd_configure:105) skeymint version: 200.0.52
+[   59.279913]  (4)[246:tz_iwlog_thread]SW> keymint [WRN] (swd_hw_init_ver_lev:161) TEEGRIS os_version          : 140000
+[   59.279921]  (4)[246:tz_iwlog_thread]SW> keymint [WRN] (swd_hw_init_ver_lev:162) TEEGRIS os_patchlevel       : 202504
+[   59.279928]  (4)[246:tz_iwlog_thread]SW> keymint [WRN] (swd_hw_init_ver_lev:163) TEEGRIS boot_patchlevel     : 20250401
+[   59.279936]  (4)[246:tz_iwlog_thread]SW> keymint [WRN] (swd_hw_init_ver_lev:164) TEEGRIS vendor_patchlevel   : 20250401
+[   59.279943]  (4)[246:tz_iwlog_thread]SW> keymint [DBG] (swd_configure:126) Use TEEGRIS for Root Of Trust
+[   59.279957]  (4)[246:tz_iwlog_thread]SW> keymint [DBG] (swd_configure:127) os_version          : 150000
+[   59.279971]  (4)[246:tz_iwlog_thread]SW> keymint [DBG] (swd_configure:128) os_patchlevel       : 202503
+[   59.279986]  (4)[246:tz_iwlog_thread]SW> keymint [DBG] (swd_configure:129) boot_patchlevel     : 20250401
+[   59.280000]  (4)[246:tz_iwlog_thread]SW> keymint [DBG] (swd_configure:130) vendor_patchlevel   : 20250401
+[   59.280013]  (4)[246:tz_iwlog_thread]SW> keymint [DBG] (swd_configure:131) device_locked       : 0
+[   59.280027]  (4)[246:tz_iwlog_thread]SW> keymint [DBG] (swd_configure:132) verified_boot_state : 2
+[   59.280126]  (4)[246:tz_iwlog_thread]SW> keymint [DBG] (swd_configure:135) warranty_bit        : 1
+[   59.280139]  (4)[246:tz_iwlog_thread]SW> keymint [DBG] (swd_configure:136) trust_boot          : 1
+[   59.280153]  (4)[246:tz_iwlog_thread]SW> keymint [WRN] (swd_run_cb:256) swd_configure() returns 0
+[   59.298206]  (4)[246:tz_iwlog_thread]SW> keymint [WRN] (swd_run_cb:256) swd_get_shared_secret_parameter() returns 0
+[   59.299440]  (4)[246:tz_iwlog_thread]SW> keymint [WRN] (swd_run_cb:256) swd_compute_shared_hmac() returns 0
+[   59.319745]  (5)[246:tz_iwlog_thread]SW> keymint [ERR] (tz_check_oem:41) Device is compromized: status=0, value=1
+[   59.319766]  (5)[246:tz_iwlog_thread]SW> keymint [ERR] (swd_key_deserialize_ekey:241) km_check_key_os_version_patchlevels failed
+[   59.319774]  (5)[246:tz_iwlog_thread]SW> keymint [ERR] (km_deserialize_key:274) Failed to deserialize key
+[   59.319781]  (5)[246:tz_iwlog_thread]SW> keymint [ERR] (swd_begin:418) Failed with error: 4294967234
+[   59.319789]  (5)[246:tz_iwlog_thread]SW> keymint [WRN] (swd_run_cb:256) swd_begin() returns -62
+[   59.321545]  (5)[246:tz_iwlog_thread]SW> keymint [ERR] (tz_check_oem:41) Device is compromized: status=0, value=1
+[   59.322107]  (5)[246:tz_iwlog_thread]SW> keymint [ERR] (km_check_key_os_version_patchlevels:283) key_os_patchlevel(202504) > vl->os_patchlevel(202503)
+[   59.322119]  (5)[246:tz_iwlog_thread]SW> keymint [ERR] (swd_key_deserialize_ekey:241) km_check_key_os_version_patchlevels failed
+[   59.322127]  (5)[246:tz_iwlog_thread]SW> keymint [ERR] (km_deserialize_key:274) Failed to deserialize key
+[   59.322134]  (5)[246:tz_iwlog_thread]SW> keymint [ERR] (swd_key_upgrade:324) Failed to deserialize key with err: -38
+[   59.322142]  (5)[246:tz_iwlog_thread]SW> keymint [WRN] (swd_run_cb:256) swd_key_upgrade() returns -38
+[   59.323061]  (4)[474:binder:474_2]vold: keystore2 Keystore createOperation returned service specific error: -38
+[   59.323133]  (4)[474:binder:474_2]vold: decryptWithKeystoreKey failed
+[   59.323207]  (4)[474:binder:474_2]vold: read_key failed in mountFstab
+[   59.323472]  (4)[922:vdc]vdc: Command: cryptfs mountFstab /dev/block/platform/bootdevice/by-name/userdata /data false  Failed: Status(-8, EX_SERVICE_SPECIFIC): '0: '
+[   59.329462]  (5)[1:init]vdc: vdc terminated by exit(25)
+[   59.329483]  (5)[1:init]vdc:
+[   59.331170]  (6)[924:servicemanager]servicemanager: Caller(pid=474,uid=0,sid=u:r:vold:s0) Tried to start aidl service android.system.keystore2.IKeystoreService/default as a lazy service, but was unable to. Usually this happens when a service is not installed, but if the service is intended to be used as a lazy service, then it may be c
+[   59.398521]  (5)[1:init]init: starting service 'exec 12 (/system/bin/vdc keymaster earlyBootEnded)'...
+[   59.403809]  (5)[1:init]init: ... started service 'exec 12 (/system/bin/vdc keymaster earlyBootEnded)' has pid 935
+[   59.403874]  (5)[1:init]init: SVC_EXEC service 'exec 12 (/system/bin/vdc keymaster earlyBootEnded)' pid 935 (uid 1000 gid 1000+0 context default) started; waiting...
+[   59.468610]  (4)[474:binder:474_2]vold: keystore2 Communication with Keystore earlyBootEnded failed error: -129
+[   59.470907]  (5)[1:init]init: Service 'exec 12 (/system/bin/vdc keymaster earlyBootEnded)' (pid 935) exited with status 0 waiting took 0.068000 seconds
+[   59.866926]  (5)[1:init]init: Exec service failed, status 25: Rebooting into recovery, reason: init_user0_failed
