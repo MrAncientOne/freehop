@@ -39,6 +39,7 @@ def extract(device_id: str, firmware: Path) -> dict:
             name = re.sub(r"_[ab]$", "", p.stem)
             if name in PARTS:
                 found[name] = p
+    _save_avb(device_id, found)
     trees = {}
     for part in PARTS:
         if part not in found:
@@ -72,13 +73,37 @@ def _collect_images(src: Path, dest: Path) -> dict[str, Path]:
         return found
     if src.suffix == ".zip":
         with zipfile.ZipFile(src) as z:
-            z.extractall(dest / "zip")
+            if "payload.bin" in z.namelist():      # A/B OTA: images are inside payload.bin
+                return _payload(src, dest)
+            _safe_zip(z, dest / "zip")
         return _collect_images(dest / "zip", dest)
     if src.name.endswith((".tar", ".tar.md5")):
         with tarfile.open(src) as t:
             _safe_extract(t, dest / "tar")
         return _collect_images(dest / "tar", dest)
     _maybe_add(src, dest, found)
+    return found
+
+
+def _safe_zip(z: zipfile.ZipFile, out: Path) -> None:
+    for n in z.namelist():
+        if n.startswith("/") or ".." in Path(n).parts:
+            raise RLError(f"refusing unsafe zip member: {n}")
+    z.extractall(out)
+
+
+def _payload(src: Path, dest: Path) -> dict[str, Path]:
+    """payload.bin or an OTA zip containing it -> partition images (full OTAs only)."""
+    exe = need_tool("payload-dumper-go", "Run `./rl tools fetch payload-dumper-go`.")
+    out = dest / "payload"
+    out.mkdir(parents=True, exist_ok=True)
+    cp = run([exe, "-o", str(out), str(src)], timeout=7200)
+    if cp.returncode != 0:
+        raise RLError(f"payload-dumper-go failed (incremental OTAs need a base; use a full OTA):\n"
+                      f"{(cp.stderr or cp.stdout or '')[-1500:]}")
+    found: dict[str, Path] = {}
+    for p in out.glob("*.img"):
+        _maybe_add(p, dest, found)
     return found
 
 
@@ -97,14 +122,42 @@ def _maybe_add(p: Path, dest: Path, found: dict) -> None:
     if name.endswith((".tar", ".tar.md5")):
         found.update(_collect_images(p, dest / p.stem))
         return
+    if name == "payload.bin":
+        found.update(_payload(p, dest))
+        return
     if name.endswith(".lz4"):
         lz4 = need_tool("lz4", "Install lz4.")
         out = dest / name[:-4]
         run([lz4, "-d", "-f", str(p), str(out)], check=True, timeout=3600)
         p, name = out, out.name
     m = re.match(r"^([a-z_]+?)(?:_[ab])?\.img(?:\.ext4)?$", name)
-    if m and (m.group(1) in PARTS or m.group(1) == "super"):
+    if m and (m.group(1) in PARTS or m.group(1) in ("super", "vbmeta", "vbmeta_system",
+                                                      "vbmeta_vendor", "boot", "init_boot",
+                                                      "vendor_boot")):
         found[m.group(1)] = p
+
+
+AVB_FIELDS = re.compile(r"^(Minimum libavb version|Header Block|Algorithm|Rollback Index(?: Location)?|"
+                        r"Flags|Release String|\s+Partition Name|\s+Rollback Index Location|"
+                        r"\s+Public key \(sha1\)|\s+(?:Hash|Hashtree|Chain Partition) descriptor)", re.M)
+
+
+def _save_avb(device_id: str, found: dict) -> None:
+    """vbmeta summaries via avbtool (descriptor names, flags, chained partitions)."""
+    from .common import real_tool
+    exe = real_tool("avbtool")
+    out = {}
+    for name in ("vbmeta", "vbmeta_system", "vbmeta_vendor"):
+        if name not in found:
+            continue
+        if not exe:
+            out[name] = "avbtool missing: run `./rl tools fetch avbtool`"
+            continue
+        cp = run([exe, "info_image", "--image", str(found[name])], timeout=120)
+        text = (cp.stdout or "") + (cp.stderr or "")
+        out[name] = [l.rstrip() for l in text.splitlines() if AVB_FIELDS.match(l)][:80] or text[-500:]
+    if out:
+        jdump(out, WORK / "firmware" / device_id / "avb.json")
 
 
 # ---- dossier --------------------------------------------------------------------
@@ -177,6 +230,11 @@ def _cert_digest(apk: Path) -> str:
     return "sha256:" + hashlib.sha256(cp2.stdout).hexdigest()
 
 
+def _load_avb(device_id: str) -> dict:
+    from .common import jload
+    return jload(WORK / "firmware" / device_id / "avb.json", default={})
+
+
 def build(device_id: str) -> dict:
     ext = WORK / "firmware" / device_id / "extracted"
     if not ext.is_dir():
@@ -222,6 +280,7 @@ def build(device_id: str) -> dict:
         "apps": apps,
         "overlays": overlays,
         "permission_files": perms,
+        "avb": _load_avb(device_id),
         "candidates": {
             "ims": [a["path"] for a in apps if re.search(r"ims", a["path"], re.I)],
             "camera": [a["path"] for a in apps if re.search(r"camera", a["path"], re.I)],

@@ -12,10 +12,27 @@ freehop runs on Linux: any distro, or WSL2 on Windows 11. It needs Python 3.10+,
 | openSUSE | `sudo zypper install android-tools android-tools-partition e2fsprogs erofs-utils lz4 xz openssl git python3` |
 
 Notes:
+- **Prefer the verified downloads below** for adb/fastboot and the firmware tools. The distro packages here mainly supply e2fsprogs, erofs-utils, lz4, xz, openssl, git and Python.
 - **`lpunpack` is optional.** When it's missing, firmware extraction uses a built-in reader for `super` images (`freehop/lp.py`).
 - **Old fastboot.** Some distros ship old platform tools; Debian 12's `fastboot` is from Android 10/11. If `./rl where` misreports fastbootd or flashing fails oddly, put Google's current platform-tools first on `PATH` instead: the zip from developer.android.com/tools/releases/platform-tools, unpacked to e.g. `~/platform-tools`, with `export PATH=~/platform-tools:$PATH` before `source env.sh`.
 - **Overlay builds** need SDK build-tools (`aapt2`, `zipalign`, `apksigner`). You need them only for writing RRO overlays.
 - **USB access without root:** `sudo cp tools/udev/51-freehop-android.rules /etc/udev/rules.d/ && sudo udevadm control --reload && sudo udevadm trigger`, then replug the phone. Add your phone's vendor ID if it's not Samsung (04e8) or Google (18d1).
+
+### Verified tool downloads (`./rl tools fetch`)
+
+Tools your distro packages badly or not at all come from their official release channels. Each download is checked against the digest the publisher posts, then installed under `tools/vendor/` (untracked). The repo's PATH setup and the tools themselves prefer these copies over distro ones. `./rl tools list` shows what's installed, and `tools/vendor/LOCK.json` records each URL, version and digest.
+
+| Tool | Source and verification | Used for |
+|---|---|---|
+| `platform-tools` (adb, fastboot) | Google SDK repository, SHA-1 | current fastbootd support (distro builds can be years old) |
+| `payload-dumper-go` | GitHub release (ssut), sha256 | `payload.bin` OTAs (most non-Samsung A/B phones; full OTAs only) |
+| `avbtool` | AOSP `external/avb` (googlesource), trust on first use | vbmeta summary in the dossier |
+| `build-tools` (aapt2, zipalign, apksigner) | Google SDK repository, SHA-1 | RRO overlay builds |
+| `jadx` | GitHub release (skylot), sha256 | APK decompilation for REA |
+| `apktool` | GitHub release (iBotPeaches), sha256 | resource decoding for REA |
+| `node` | nodejs.org, SHASUMS256 | Node 24 LTS for REA |
+
+`./rl tools fetch` with no names fetches the three the main path uses (platform-tools, payload-dumper-go, avbtool). Name others as needed, e.g. `./rl tools fetch build-tools jadx apktool node`. All of them together are about 0.5 GB. `apksigner`, `jadx` and `apktool` also need a Java runtime from your distro (e.g. `openjdk-21-jre-headless` on Debian, `jre21-openjdk-headless` on Arch, `java-21-openjdk-headless` on Fedora). Google ships platform-tools and build-tools for x86_64 Linux only; on ARM hosts use the distro packages.
 
 Then, in the repo:
 ```
@@ -32,9 +49,8 @@ source env.sh            # fish: source env.fish
 
 The consumer path doesn't need it.
 
-- **Node.js** 22.23.4+, 24.22.1+ or 26.12.1+. Distro Node is often older: use your distro's newer stream, NodeSource or nvm.
-- **APK analysis** needs headless JADX plus a full JDK. Resource decoding needs Apktool. Install these from your distro or the projects' releases, and put them on `PATH`.
-- **Registering it:** `npx rea-agents setup`. Setup is interactive: you choose the agents and approve the config changes. Because it edits agent configuration, it's a **human step**. The agent can install Node, a JDK, JADX and Apktool, and `./rl doctor` shows what's still missing.
+- **Prerequisites:** `./rl tools fetch node jadx apktool`, plus a Java runtime from your distro. REA needs Node 22.23.4+, 24.22.1+ or 26.12.1+; the fetched Node 24 LTS qualifies.
+- **Registering it:** `npx rea-agents setup`. Setup is interactive: you choose the agents and approve the config changes. Because it edits agent configuration, it's a **human step**. The agent can fetch the prerequisites, and `./rl doctor` shows what's still missing.
 - **Run mode:** REA can also drive a phone over adb (file and APK transfers). Its adb calls go through the guard wrappers when `env.sh` is sourced, but keep REA out of unattended run-mode sessions. It's a dev-mode tool.
 
 ## Windows 11: WSL2

@@ -143,6 +143,13 @@ def build(profile: str) -> MCPServer:
             return await _call(rf, None)
 
         @srv.tool()
+        async def tools_fetch(names: list[str] | None = None) -> dict[str, Any]:
+            """Fetch verified external tools into tools/vendor/ (default: platform-tools,
+            payload-dumper-go, avbtool; others: build-tools, jadx, apktool, node)."""
+            from .tools import fetch
+            return await _call(fetch, names)
+
+        @srv.tool()
         async def propose_rule(rule: dict[str, Any]) -> dict[str, Any]:
             """Write rules/<id>.json as 'proposed'. Needs id, source (URL or refs/...:line),
             evidence, when.all conditions and then.props (docs/rules.md)."""

@@ -93,6 +93,12 @@ def main(argv: list[str] | None = None) -> int:
     s = sub.add_parser("investigate", help="stage: evidence bundle for one regressed fact")
     s.add_argument("job"); s.add_argument("fact")
 
+    t = sub.add_parser("tools", help="fetch verified external tools into tools/vendor/")
+    ts = t.add_subparsers(dest="tcmd", required=True)
+    ts.add_parser("list")
+    x = ts.add_parser("fetch"); x.add_argument("names", nargs="*",
+                                               help="default: platform-tools payload-dumper-go avbtool")
+
     s = sub.add_parser("refs", help="clone reference sources into refs/")
     s.add_argument("names", nargs="*")
     s = sub.add_parser("report", help="write jobs/<job>/REPORT.md"); s.add_argument("job")
@@ -209,6 +215,12 @@ def _dispatch(a) -> int:
             r = stages.evaluate(a.job); emit(r)
             return EXIT_OK if r["verdict"] == "PASS" else EXIT_VERDICT_FAIL
         emit(stages.investigate(a.job, a.fact)); return EXIT_OK
+    if a.cmd == "tools":
+        from . import tools
+        if a.tcmd == "list":
+            emit(tools.listing()); return EXIT_OK
+        r = tools.fetch(a.names); emit(r)
+        return EXIT_OK if not any(str(v).startswith("FAILED") for v in r.values()) else 1
     if a.cmd == "refs":
         from .misc import refs_fetch
         emit(refs_fetch(a.names)); return EXIT_OK

@@ -22,7 +22,8 @@ Run a GSI of your choice on your phone as close to stock as possible, keeping th
    ```
    python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
    ```
-4. `source env.sh` (bash/zsh) or `source env.fish`, then `./rl doctor`.
+4. `./rl tools fetch`: verified current adb/fastboot, payload-dumper-go and avbtool into `tools/vendor/` (docs/install.md lists the others).
+5. `source env.sh` (bash/zsh) or `source env.fish`, then `./rl doctor`.
 
 ## Running it
 

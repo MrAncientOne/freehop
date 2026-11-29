@@ -11,3 +11,4 @@ devices/*/package/build/
 __pycache__/
 *.pyc
 .venv/
+tools/vendor/

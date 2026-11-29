@@ -45,19 +45,22 @@ def refs_fetch(names: list[str] | None) -> dict:
 
 
 TOOLS = {
-    "adb": "required (android-tools)",
-    "fastboot": "required (android-tools)",
+    "adb": "required (android-tools, or ./rl tools fetch platform-tools)",
+    "fastboot": "required (android-tools, or ./rl tools fetch platform-tools)",
     "debugfs": "required (e2fsprogs)", "e2fsck": "required (e2fsprogs)",
     "resize2fs": "required (e2fsprogs)", "dumpe2fs": "required (e2fsprogs)",
     "xz": "required", "openssl": "required", "git": "required",
     "lpunpack": "optional: super.img extraction (a built-in reader is used without it)",
     "lz4": "Samsung firmware (lz4)",
     "fsck.erofs": "EROFS images (erofs-utils)",
-    "aapt2": "overlay builds (SDK build-tools)", "zipalign": "overlay builds",
+    "aapt2": "overlay builds (./rl tools fetch build-tools)", "zipalign": "overlay builds",
     "apksigner": "overlay builds",
+    "java": "apksigner, jadx, apktool (distro JDK, e.g. openjdk 21)",
+    "payload-dumper-go": "payload.bin OTA extraction (./rl tools fetch payload-dumper-go)",
+    "avbtool": "vbmeta info in the dossier (./rl tools fetch avbtool)",
     "node": "REA (maintainer shim work): Node.js 22.23.4+ / 24.22.1+ / 26.12.1+",
-    "jadx": "REA APK decompilation (with a full JDK)",
-    "apktool": "REA Android resource decoding",
+    "jadx": "REA APK decompilation (./rl tools fetch jadx; needs java)",
+    "apktool": "REA Android resource decoding (./rl tools fetch apktool; needs java)",
 }
 
 
@@ -111,6 +114,8 @@ def doctor() -> dict:
     pending = [p.parent.name for p in JOBS.glob("*/HUMAN.md")]
     problems = []
     plat = platform_info()
+    from .tools import listing
+    tools_lock = {k: v["installed"] for k, v in listing().items() if v["installed"]}
     node = real_tool("node")
     if node:
         v = run([node, "--version"]).stdout.strip().lstrip("v")
@@ -122,7 +127,7 @@ def doctor() -> dict:
         except ValueError:
             ok_node = False
         if not ok_node:
-            tools["node"] += " - too old for REA (docs/install.md, REA)"
+            tools["node"] += " - too old for REA (./rl tools fetch node)"
     if missing_required:
         problems.append(f"missing required tools: {', '.join(missing_required)}. "
                         f"Install: {plat['install']}")
@@ -137,7 +142,7 @@ def doctor() -> dict:
     if pending:
         problems.append(f"human steps pending in jobs: {', '.join(pending)}")
     return {"ok": not problems, "problems": problems, "tools": tools, "devices": devices,
-            "platform": plat, "repo": str(ROOT)}
+            "platform": plat, "fetched_tools": tools_lock, "repo": str(ROOT)}
 
 
 def report(job: str) -> dict:

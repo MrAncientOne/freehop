@@ -1,0 +1,9 @@
+#!/usr/bin/env python3
+"""Fake payload-dumper-go: -o OUT <input>; copies $FAKE_PAYLOAD_IMAGES/*.img into OUT."""
+import os, shutil, sys
+a = sys.argv[1:]
+out = a[a.index("-o") + 1]
+os.makedirs(out, exist_ok=True)
+src = os.environ["FAKE_PAYLOAD_IMAGES"]
+for n in os.listdir(src):
+    shutil.copy(os.path.join(src, n), os.path.join(out, n))

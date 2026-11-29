@@ -24,6 +24,7 @@ Start it with `./rl-mcp --profile maintainer|consumer` (stdio). Claude Code pick
 | `change(job, feature, edit, ...)` | | ✓ | package-change decision + one validated package edit (validated before anything is recorded) |
 | `search_refs(query)` | | ✓ | path:line hits in refs/ and research/ |
 | `refs_fetch()` | | ✓ | clone or update reference sources |
+| `tools_fetch(names?)` | | ✓ | verified external tools into tools/vendor/ (docs/install.md) |
 | `propose_rule(rule)` | | ✓ | rules/<id>.json as `proposed` (source citation enforced) |
 
 The consumer profile adapts a chosen image with the existing catalog (rules and packages) and checks it against stock. The maintainer profile adds the tools that change the catalog.

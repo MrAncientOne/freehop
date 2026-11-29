@@ -2,6 +2,6 @@
 # Launch the freehop MCP server on stdio. Usage: ./rl-mcp [--profile consumer|maintainer]
 here="$(cd "$(dirname "$0")" && pwd)"
 cd "$here" || exit 1
-PATH="$here/guard/bin:$PATH"; export PATH
+PATH="$here/guard/bin:$here/tools/vendor/bin:$PATH"; export PATH
 py="$here/.venv/bin/python"; [ -x "$py" ] || py=python3
 exec "$py" -m freehop.mcp_server "$@"
