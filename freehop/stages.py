@@ -159,6 +159,10 @@ def capture_baseline(job: str, label: str) -> dict:
     from .snapshot import capture
     st = _st(job)
     dev = st["device"]
+    dz = device_dir(dev) / "dossier.json"
+    if not dz.exists() or not (jload(dz).get("overlay_keys") or {}).keys() - {"_missing"}:
+        raise RLError("build the dossier first (intake with the stock firmware, aapt2 available): "
+                      "the baseline must include the stock resource values to compare against")
     a = capture(dev, label)
     b = capture(dev, f"{label}-recheck")
     d = run_diff(dev, label, f"{label}-recheck")
@@ -433,13 +437,14 @@ def search_refs(query: str, max_hits: int = 20, roots: list[str] | None = None) 
 # ---- change -----------------------------------------------------------------------
 
 def change(job: str, feature: str, edit: dict, question: str, options: list[str], choice: str,
-           reason: str, evidence: list[str]) -> dict:
+           reason: str, evidence: list[str], scope: str = "", why_not_general: str = "") -> dict:
     """Record a package-change decision and apply one validated edit to the device package.
 
     edit keys (any subset): set_props {k: v}, unset_props [k], add_files [{src,dest,mode?,context?,why?}],
     remove_files [dest], add_overlays [name], add_exceptions [{fact,item,reason,evidence}].
     """
     from .inject import _resolve_file
+    jobs.check_scope(scope, why_not_general)
     allowed = {"set_props", "unset_props", "add_files", "remove_files", "add_overlays",
                "add_exceptions"}
     if not edit or set(edit) - allowed:
@@ -459,7 +464,8 @@ def change(job: str, feature: str, edit: dict, question: str, options: list[str]
         if not (e.get("fact") and e.get("item") and e.get("reason") and e.get("evidence")):
             raise RLError("each exception needs fact, item, reason and evidence")
     dec = jobs.decide(job, question=question, options=options, choice=choice, reason=reason,
-                      action="package-change", inputs=evidence, feature=feature)
+                      action="package-change", inputs=evidence, feature=feature,
+                      scope=scope, why_not_general=why_not_general)
     man.setdefault("props", {}).update(edit.get("set_props", {}))
     for k in edit.get("unset_props", []):
         man["props"].pop(k, None)
@@ -543,9 +549,11 @@ def record_outcome(job: str, decision: str, result: str, evidence: list[str], no
 
 
 def decide(job: str, action: str, question: str, options: list[str], choice: str, reason: str,
-           evidence: list[str], feature: str | None = None) -> dict:
+           evidence: list[str], feature: str | None = None, scope: str | None = None,
+           why_not_general: str | None = None) -> dict:
     if action == "package-change":
         raise RLError("use change for package changes (it records the decision and applies the edit)")
     d = jobs.decide(job, question=question, options=options, choice=choice, reason=reason,
-                    action=action, inputs=evidence, feature=feature)
+                    action=action, inputs=evidence, feature=feature, scope=scope,
+                    why_not_general=why_not_general)
     return {"decision": d["id"], "action": action}

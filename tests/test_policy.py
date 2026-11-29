@@ -73,3 +73,25 @@ class Wrappers(unittest.TestCase):
         r = self.run_wrapper("devices")
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("S\tfastboot", r.stdout)
+
+
+class AdbShellDestructive(unittest.TestCase):
+    """The A04e session ran `adb shell twrp format data`; the guard must refuse that class."""
+
+    BAD = ["adb shell twrp format data", "adb -s X shell twrp wipe cache",
+           "adb shell make_f2fs /dev/block/by-name/userdata", "adb shell sgdisk -Z",
+           "adb shell rm -rf /data", "adb shell sm format private",
+           "adb shell bootctl set-active-boot-slot 1", "adb -s X sideload x.zip",
+           "adb shell 'cd /; rm -rf /metadata/'"]
+    GOOD = ["adb shell twrp --version", "adb shell rm -rf /data/local/tmp/x",
+            "adb -s X shell ls /data", "adb shell rm /data/local/tmp/freehop-ui.xml",
+            "adb shell cmd overlay lookup android android:dimen/status_bar_height_portrait",
+            "adb -s X logcat -d"]
+
+    def test_refused(self):
+        for c in self.BAD:
+            self.assertFalse(policy.command_verdict(c)[0], c)
+
+    def test_allowed(self):
+        for c in self.GOOD:
+            self.assertTrue(policy.command_verdict(c)[0], c)

@@ -2,6 +2,10 @@
 
 A rule turns a repeated decision into data the tools apply on their own: dossier facts → package props. Rules are how the agent's judgement becomes zero-token automation (ARCHITECTURE.md, transition path).
 
+## Scope
+
+Rules are rung 3 of the ladder in AGENTS.md (Generalise first): they key on facts many devices share, such as the platform, HAL instances, vendor API level or system-side apps. A condition on a model, device name or fingerprint makes the rule device-scope. Validation refuses such a rule unless it carries `"scope": "device"` and a `why_not_general` of at least 60 characters, which is the last resort.
+
 ## When to write one
 
 A decision has repeated with the same inputs and a passing outcome. That means 3+ times, or on 2 phones. Or a `refs/` source states the mapping outright (e.g. a TrebleDroid preset keyed on a vendor fingerprint).

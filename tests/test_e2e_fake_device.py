@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from freehop import common, flash, job, snapshot
+from freehop import common, diff, flash, job, snapshot
 from freehop.common import RLError
 
 FAKE_BIN = Path(__file__).parent / "fake_bin"
@@ -32,6 +32,7 @@ class E2E(unittest.TestCase):
                         mock.patch.object(common, "DEVICES", t / "devices"),
                         mock.patch.object(common, "WORK", t / "work"),
                         mock.patch.object(snapshot, "WORK", t / "work"),
+                        mock.patch.object(diff, "WORK", t / "work"),
                         mock.patch.object(common, "JOBS", t / "jobs"),
                         mock.patch.object(job, "JOBS", t / "jobs")]
         for p in self.patches:

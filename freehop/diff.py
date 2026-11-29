@@ -27,6 +27,8 @@ FACT_RULES: dict[str, tuple[str, str]] = {
     "bluetooth_enabled": ("bool", "regression"),
     "nfc_service": ("bool", "regression"),
     "battery_present": ("bool", "regression"),
+    # values of every resource the stock OEM overlays change (dossier overlay_keys)
+    "resource_values": ("map", "regression"),
 }
 
 
@@ -52,6 +54,11 @@ def compare(base: dict, cand: dict, exceptions: list[dict] | None = None) -> dic
                 findings.append(_finding(fact, "missing", sev, item, exceptions))
             for item in sorted(set(c) - set(b)):
                 findings.append({"fact": fact, "status": "extra", "severity": "info", "item": item})
+        elif kind == "map":
+            for key in sorted(set(b) & set(c)):
+                if b[key] != c[key]:
+                    findings.append(_finding(fact, "differs", sev, f"{key}: {b[key]} -> {c[key]}",
+                                             exceptions))
         elif kind == "count" and c < b:
             findings.append(_finding(fact, "fewer", sev, f"{c} < {b}", exceptions))
         elif kind == "bool" and b is True and c is not True:

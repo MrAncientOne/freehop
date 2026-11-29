@@ -33,6 +33,9 @@ def main(argv: list[str] | None = None) -> int:
     d.add_argument("--choice", required=True); d.add_argument("--reason", required=True)
     d.add_argument("--action", required=True); d.add_argument("--input", action="append", dest="inputs", default=[])
     d.add_argument("--feature")
+    d.add_argument("--scope", choices=["generic", "family", "device"],
+                   help="required for package-change/rule: generic first, device last resort")
+    d.add_argument("--why-not-general", help="required with --scope device")
     o = sub.add_parser("outcome", help="record what a decision led to")
     o.add_argument("job"); o.add_argument("decision"); o.add_argument("--result", required=True)
     o.add_argument("--evidence", action="append", default=[]); o.add_argument("--note", default="")
@@ -68,6 +71,8 @@ def main(argv: list[str] | None = None) -> int:
     ovs = ov.add_subparsers(dest="ocmd", required=True)
     x = ovs.add_parser("framework-res"); x.add_argument("device"); x.add_argument("image")
     x = ovs.add_parser("build"); x.add_argument("device"); x.add_argument("name")
+    x = ovs.add_parser("from-diff", help="generic fix: stock-value overlays for regressed resources")
+    x.add_argument("device"); x.add_argument("--diff")
     s = sub.add_parser("inject", help="inject the device package into a GSI image (data only)")
     s.add_argument("job"); s.add_argument("image")
 
@@ -97,7 +102,7 @@ def main(argv: list[str] | None = None) -> int:
     ts = t.add_subparsers(dest="tcmd", required=True)
     ts.add_parser("list")
     x = ts.add_parser("fetch"); x.add_argument("names", nargs="*",
-                                               help="default: platform-tools payload-dumper-go avbtool")
+                                               help="default: platform-tools payload-dumper-go avbtool build-tools f2fs-tools")
 
     s = sub.add_parser("refs", help="clone reference sources into refs/")
     s.add_argument("names", nargs="*")
@@ -137,7 +142,8 @@ def _dispatch(a) -> int:
         return EXIT_OK
     if a.cmd == "decide":
         emit(jobs.decide(a.job, question=a.question, options=a.options, choice=a.choice,
-                         reason=a.reason, action=a.action, inputs=a.inputs, feature=a.feature))
+                         reason=a.reason, action=a.action, inputs=a.inputs, feature=a.feature,
+                         scope=a.scope, why_not_general=a.why_not_general))
         return EXIT_OK
     if a.cmd == "outcome":
         emit(jobs.outcome(a.job, a.decision, a.result, a.evidence, a.note)); return EXIT_OK
@@ -180,8 +186,12 @@ def _dispatch(a) -> int:
         return EXIT_OK
     if a.cmd == "overlay":
         from . import overlay
-        emit(overlay.framework_res(a.device, Path(a.image)) if a.ocmd == "framework-res"
-             else overlay.build(a.device, a.name))
+        if a.ocmd == "framework-res":
+            emit(overlay.framework_res(a.device, Path(a.image)))
+        elif a.ocmd == "from-diff":
+            emit(overlay.stock_value_overlays(a.device, Path(a.diff) if a.diff else None))
+        else:
+            emit(overlay.build(a.device, a.name))
         return EXIT_OK
     if a.cmd == "inject":
         from .inject import run_inject

@@ -21,7 +21,8 @@ Start it with `./rl-mcp --profile maintainer|consumer` (stdio). Claude Code pick
 | `human(job, instructions)` | ✓ | ✓ | HUMAN.md |
 | `finish(job)` | ✓ | ✓ | REPORT.md + rule candidates |
 | `investigate(job, fact)` | | ✓ | stock-vs-candidate raw diff, filtered log signatures, refs and research hits, stock blob candidates |
-| `change(job, feature, edit, ...)` | | ✓ | package-change decision + one validated package edit (validated before anything is recorded) |
+| `change(job, feature, edit, ..., scope, why_not_general?)` | | ✓ | package-change decision + one validated package edit; `scope` generic / family / device (last resort, needs `why_not_general`) |
+| `stock_value_overlays(device)` | | ✓ | generic fix: static RROs restoring the stock values of regressed resources |
 | `search_refs(query)` | | ✓ | path:line hits in refs/ and research/ |
 | `refs_fetch()` | | ✓ | clone or update reference sources |
 | `tools_fetch(names?)` | | ✓ | verified external tools into tools/vendor/ (docs/install.md) |
@@ -30,6 +31,19 @@ Start it with `./rl-mcp --profile maintainer|consumer` (stdio). Claude Code pick
 The consumer profile adapts a chosen image with the existing catalog (rules and packages) and checks it against stock. The maintainer profile adds the tools that change the catalog.
 
 Errors come back as `{"error", "exit_code", "meaning"}`. Exit code 2 means a guardrail refused (the refusal is the answer), 3 means a human step (stop), 4 means verdict FAIL.
+
+## Codex
+
+Codex reads MCP servers from `~/.codex/config.toml`, or from `.codex/config.toml` in a trusted project ([Codex MCP docs](https://developers.openai.com/codex/mcp)). It doesn't read `.mcp.json`. Add, with your clone's absolute path:
+
+```toml
+[mcp_servers.freehop]
+command = "/home/you/freehop/rl-mcp"
+args = ["--profile", "maintainer"]
+cwd = "/home/you/freehop"
+```
+
+Or use `codex mcp add freehop -- /home/you/freehop/rl-mcp --profile maintainer`. `rl-mcp` is a POSIX shell launcher, so run Codex inside Linux or WSL2, not native Windows (docs/install.md). Codex doesn't run Claude Code hooks, so in dev mode the PATH wrappers (`source env.sh` in Codex's shell) and the checks inside `./rl` are the guards. In run mode, give Codex only the MCP tools.
 
 ## Waiting costs nothing
 

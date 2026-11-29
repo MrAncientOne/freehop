@@ -28,6 +28,16 @@ class Rules(unittest.TestCase):
             rules.validate(rule(status="confirmed"))  # confirmed needs evidence
         rules.validate(rule())
 
+    def test_identity_keyed_rule_is_device_scope(self):
+        fp = rule(when={"all": [{"fact": "prop:ro.vendor.build.fingerprint", "matches": "samsung/a04e"}]})
+        with self.assertRaises(RLError):
+            rules.validate(fp)
+        fp.update(scope="device", why_not_general="x" * 60)
+        rules.validate(fp)
+        model = rule(when={"all": [{"fact": "prop:ro.product.vendor.model", "equals": "SM-A042F"}]})
+        with self.assertRaises(RLError):
+            rules.validate(model)
+
     def test_match_ops(self):
         self.assertTrue(rules.matches(rule(), DOSSIER))
         r = rule(when={"all": [{"fact": "hal", "prefix": "vendor.mediatek.hardware.mtkradioex"},
@@ -93,9 +103,9 @@ class Jobs(unittest.TestCase):
     def test_retry_budget(self):
         job.new("j1", "a04e", None, "")
         for _ in range(3):
-            self._decide(action="package-change", feature="ims")
+            self._decide(action="package-change", feature="ims", scope="generic")
         with self.assertRaises(RLError) as cm:
-            self._decide(action="package-change", feature="ims")
+            self._decide(action="package-change", feature="ims", scope="generic")
         self.assertEqual(cm.exception.code, common.EXIT_HUMAN)
 
 

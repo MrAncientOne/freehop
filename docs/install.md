@@ -31,8 +31,9 @@ Tools your distro packages badly or not at all come from their official release 
 | `jadx` | GitHub release (skylot), sha256 | APK decompilation for REA |
 | `apktool` | GitHub release (iBotPeaches), sha256 | resource decoding for REA |
 | `node` | nodejs.org, SHASUMS256 | Node 24 LTS for REA |
+| `f2fs-tools` | upstream kernel.org git, built at a pinned commit (a git commit id is a content hash) | `dump.f2fs -r`, to extract F2FS stock partitions (Samsung and others). Released 1.16 lacks recursive dump |
 
-`./rl tools fetch` with no names fetches the three the main path uses (platform-tools, payload-dumper-go, avbtool). Name others as needed, e.g. `./rl tools fetch build-tools jadx apktool node`. All of them together are about 0.5 GB. `apksigner`, `jadx` and `apktool` also need a Java runtime from your distro (e.g. `openjdk-21-jre-headless` on Debian, `jre21-openjdk-headless` on Arch, `java-21-openjdk-headless` on Fedora). Google ships platform-tools and build-tools for x86_64 Linux only; on ARM hosts use the distro packages.
+`./rl tools fetch` with no names fetches what the main path uses: platform-tools, payload-dumper-go, avbtool, build-tools (aapt2 reads the stock overlays for the resource comparison) and f2fs-tools. Name others as needed, e.g. `./rl tools fetch build-tools jadx apktool node`. All of them together are about 0.5 GB. `apksigner`, `jadx` and `apktool` also need a Java runtime from your distro (e.g. `openjdk-21-jre-headless` on Debian, `jre21-openjdk-headless` on Arch, `java-21-openjdk-headless` on Fedora). Google ships platform-tools and build-tools for x86_64 Linux only; on ARM hosts use the distro packages.
 
 Then, in the repo:
 ```
@@ -40,6 +41,17 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt   # MCP serve
 source env.sh            # fish: source env.fish
 ./rl doctor
 ```
+
+### Building f2fs-tools
+
+`f2fs-tools` is built from source, so it needs a C toolchain, autotools and the uuid headers:
+
+| Family | Command |
+|---|---|
+| Debian, Ubuntu | `sudo apt install build-essential autoconf automake libtool pkg-config uuid-dev` |
+| Arch, CachyOS | `sudo pacman -S --needed base-devel` (includes autotools; util-linux-libs provides uuid) |
+| Fedora | `sudo dnf install gcc make autoconf automake libtool pkgconf libuuid-devel` |
+| openSUSE | `sudo zypper install gcc make autoconf automake libtool pkg-config libuuid-devel` |
 
 ## REA (maintainer work: shims, APK analysis)
 

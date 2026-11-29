@@ -41,6 +41,16 @@ def validate(rule: dict) -> None:
         ops = OPS & set(c)
         if "fact" not in c or len(ops) != 1:
             raise RLError(f"rule {rule['id']}: each condition needs 'fact' and exactly one of {OPS}")
+    # Rules key on hardware/software facts shared by many devices (platform, HALs, vendor API,
+    # system-side apps). Keying on one model's identity is the device-scope last resort.
+    identity = [c["fact"] for c in conds if re.match(
+        r"^prop:ro\.(product|build|vendor\.build|system\.build)[\w.]*\.(model|device|name|fingerprint)$|"
+        r"^prop:ro\.(product\.)?(model|device)$|^prop:ro\.[\w.]*fingerprint$", c["fact"])]
+    if identity:
+        if rule.get("scope") != "device" or len(rule.get("why_not_general", "")) < 60:
+            raise RLError(f"rule {rule['id']}: conditions on device identity ({', '.join(identity)}) "
+                          "make it device-scope. Key it on shared facts instead, or set "
+                          "scope=device with why_not_general (last resort).")
     props = rule["then"].get("props", {})
     if not isinstance(props, dict):
         raise RLError(f"rule {rule['id']}: then.props must be an object")

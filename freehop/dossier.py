@@ -14,7 +14,7 @@ import zipfile
 from pathlib import Path
 
 from .common import WORK, RLError, device_dir, jdump, need_tool, now, real_tool, run
-from .image import detect_fs, erofs_extract, prepare_raw
+from .image import detect_fs, erofs_extract, f2fs_extract, prepare_raw
 
 PARTS = ["system", "system_ext", "product", "vendor", "odm", "vendor_dlkm", "odm_dlkm"]
 PROP_FILES = ["build.prop", "etc/build.prop", "system/build.prop", "default.prop"]
@@ -55,6 +55,8 @@ def extract(device_id: str, firmware: Path) -> dict:
             run([exe, "-R", f"rdump / {out}", str(raw)], check=True, timeout=3600)
         elif fs == "erofs":
             erofs_extract(raw, out)
+        elif fs == "f2fs":
+            f2fs_extract(raw, out)
         else:
             trees[part] = f"skipped: filesystem {fs}"
             continue
@@ -230,6 +232,47 @@ def _cert_digest(apk: Path) -> str:
     return "sha256:" + hashlib.sha256(cp2.stdout).hexdigest()
 
 
+RES_TYPES = {"bool", "dimen", "integer", "string", "fraction", "color"}  # cmd overlay lookup can
+# resolve these; arrays and styles it cannot.
+MAX_RESOURCE_KEYS = 600
+
+
+def _overlay_keys(ext: Path, overlay_apks: list[str]) -> dict:
+    """Which resources the OEM's own overlays change, per target package (via aapt2).
+
+    This is the generic source of comparison keys: whatever the vendor overlaid on stock is
+    exactly what a GSI might be missing.
+    """
+    from .common import real_tool
+    aapt2 = real_tool("aapt2")
+    if not aapt2:
+        return {"_missing": "aapt2 not found: `./rl tools fetch build-tools`"}
+    keys: dict[str, set] = {}
+    for rel in overlay_apks:
+        apk = ext / rel
+        man = run([aapt2, "dump", "xmltree", "--file", "AndroidManifest.xml", str(apk)], timeout=60)
+        m = re.search(r'targetPackage\([^)]*\)="([^"]+)"', man.stdout or "")
+        if not m:
+            continue
+        res = run([aapt2, "dump", "resources", str(apk)], timeout=120)
+        for t, name in re.findall(r"resource 0x[0-9a-fA-F]+ (\w+)/([\w.]+)", res.stdout or ""):
+            if t in RES_TYPES:
+                keys.setdefault(m.group(1), set()).add(f"{t}/{name}")
+    out = {pkg: sorted(v) for pkg, v in sorted(keys.items())}
+    total = sum(len(v) for v in out.values())
+    if total > MAX_RESOURCE_KEYS:
+        # keep the framework and SystemUI first: that is where display and telephony config lives
+        order = sorted(out, key=lambda p: (p not in ("android", "com.android.systemui"), p))
+        kept, budget = {}, MAX_RESOURCE_KEYS
+        for pkg in order:
+            kept[pkg] = out[pkg][:budget]
+            budget -= len(kept[pkg])
+            if budget <= 0:
+                break
+        out = kept
+    return out
+
+
 def _load_avb(device_id: str) -> dict:
     from .common import jload
     return jload(WORK / "firmware" / device_id / "avb.json", default={})
@@ -281,6 +324,7 @@ def build(device_id: str) -> dict:
         "overlays": overlays,
         "permission_files": perms,
         "avb": _load_avb(device_id),
+        "overlay_keys": _overlay_keys(ext, overlays),
         "candidates": {
             "ims": [a["path"] for a in apps if re.search(r"ims", a["path"], re.I)],
             "camera": [a["path"] for a in apps if re.search(r"camera", a["path"], re.I)],

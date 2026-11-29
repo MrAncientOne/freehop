@@ -14,6 +14,15 @@ FASTBOOT_OPTS_WITH_ARG = {"-s", "-S", "--slot", "-i", "-b", "--base", "-c", "--c
 ADB_BLOCKED = {"sideload", "disable-verity", "enable-verity", "root", "remount"}
 BLOCK_DEV_WRITE = re.compile(r"\bdd\b[^|;&]*\bof=/dev/block|blockdev\s+--setrw|"
                              r">\s*/dev/block/")
+# Destructive commands sent through `adb shell` (recovery or Android): formatting, wiping,
+# partitioning, flashing from recovery. These are human steps or ./rl wipe.
+ADB_SHELL_DESTRUCTIVE = re.compile(
+    r"\btwrp\s+(format|wipe|install|sideload|restore|decrypt|remountrw)\b"
+    r"|\brecovery\s+--wipe"
+    r"|\b(make_f2fs|mke2fs|mkfs(\.\w+)?|blkdiscard|sgdisk|sfdisk|fdisk|parted|wipefs|flash_image|erase_image)\b"
+    r"|\bvdc\s+\w+\s+(format|wipe)\b|\bsm\s+(format|partition|forget)\b|\bbootctl\s+set-active"
+    r"|\brm\s+-[a-zA-Z]*[rR][a-zA-Z]*\s+(?!/data/local/tmp)/(data|metadata|persist|efs|sec_efs|system|vendor|product)(/|\s|$)")
+ADB_OPTS_WITH_ARG = {"-s", "-t", "-H", "-P", "-L"}
 HUMAN_ONLY_TOOLS = {"heimdall", "odin4", "odin", "mtkclient", "mtk", "edl", "spflashtool"}
 
 # Files an agent must not edit: the allowlist and the guardrails themselves.
@@ -40,13 +49,26 @@ def fastboot_verdict(args: list[str]) -> tuple[bool, str]:
 
 
 def adb_verdict(args: list[str]) -> tuple[bool, str]:
-    words = [a for a in args if not a.startswith("-")]
+    words, skip = [], False
+    for a in args:
+        if skip:
+            skip = False
+            continue
+        if a in ADB_OPTS_WITH_ARG:
+            skip = True
+            continue
+        if not a.startswith("-") or words:
+            words.append(a)
     if words[:1] and words[0] in ADB_BLOCKED:
         return False, f"adb {words[0]} is a human step"
     if words[:1] == ["reboot"] and words[1:2] and words[1] in ("edl",):
         return False, "adb reboot edl is a human step"
-    if BLOCK_DEV_WRITE.search(" ".join(args)):
+    joined = " ".join(args)
+    if BLOCK_DEV_WRITE.search(joined):
         return False, "raw block-device writes are a human step"
+    if words[:1] == ["shell"] and ADB_SHELL_DESTRUCTIVE.search(joined):
+        return False, ("formatting, wiping or partitioning over adb shell is a human step "
+                       "(or ./rl wipe with a decision)")
     return True, "ok"
 
 
@@ -70,6 +92,9 @@ def command_verdict(command: str) -> tuple[bool, str]:
     """Check a shell command line (Claude Code Bash tool input)."""
     if BLOCK_DEV_WRITE.search(command):
         return False, "raw block-device writes are a human step"
+    if re.search(r"\badb\b.*\bshell\b", command, re.S) and ADB_SHELL_DESTRUCTIVE.search(command):
+        return False, ("formatting, wiping or partitioning over adb shell is a human step "
+                       "(or ./rl wipe with a decision)")
     for toks in _segments(command):
         exe = toks[0].rsplit("/", 1)[-1]
         if exe in HUMAN_ONLY_TOOLS:

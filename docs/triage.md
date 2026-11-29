@@ -53,9 +53,16 @@ grep -n "<keyword>" research/gsi-quirk-catalog.md
 
 - **Leads:** audio policy config differences (catalog §1e), TrebleDroid's `sysbta` for Bluetooth audio, `persist.sys.phh.*` audio props (grep `refs/device_phh_treble`).
 
-## Display (`display_modes`, `hdr_types`), brightness
+## Stock resource values differ (`resource_values`): display, cutout, status bar, brightness, telephony config
 
-- **Leads:** brightness and cutout overlay keys (catalog §0, the most-overlaid keys). Existing overlays for the same vendor fingerprint: `grep -rl` the fingerprint glob in `refs/vendor_hardware_overlay`.
+The dossier lists every resource the stock firmware's own overlays set (`overlay_keys`, via aapt2). The snapshot resolves each one on the phone, and the diff reports each value the GSI resolves differently.
+- **Fix (generic):** `stock_value_overlays` (`./rl overlay from-diff <id>`) writes static RROs that restore the stock values. Then `change` with `add_overlays` and `scope: generic`, `./rl overlay build`, prepare, deploy.
+- If `overlay_keys` is empty, aapt2 was missing when the dossier was built: `./rl tools fetch build-tools`, then rebuild the dossier.
+- Array resources (brightness curves) aren't resolvable with `cmd overlay lookup`. If brightness still differs after the generated overlay, widen the detector first (AGENTS.md, Generalise first).
+
+## Display modes (`display_modes`, `hdr_types`)
+
+- **Leads:** vendor display HAL and composer. Look for refresh-rate and HDR properties in `refs/device_phh_treble` and the catalog §1d.
 
 ## Sensors, fingerprint, vibrator
 

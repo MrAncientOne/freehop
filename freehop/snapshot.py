@@ -127,14 +127,48 @@ def facts_from_raw(raw: dict[str, str]) -> dict:
     f["nfc_service"] = (n.group(1) == "found") if n else None
     b = re.search(r"present:\s*(true|false)", raw.get("battery", ""))
     f["battery_present"] = (b.group(1) == "true") if b else None
+    f["resource_values"] = parse_resources(raw["resources"]) if "resources" in raw else None
     se = raw.get("selinux", "").strip()
     f["selinux"] = se or None
     return f
 
 
+def resource_script(overlay_keys: dict) -> str:
+    """One shell script resolving every stock-overlaid resource (cmd overlay lookup)."""
+    lines = []
+    for pkg, keys in overlay_keys.items():
+        if pkg.startswith("_") or not re.fullmatch(r"[\w.]+", pkg):
+            continue
+        for k in keys:
+            if re.fullmatch(r"\w+/[\w.]+", k):
+                lines.append(f'echo "@@{pkg}:{k}"; cmd overlay lookup {pkg} {pkg}:{k} 2>&1')
+    return "; ".join(lines)
+
+
+def parse_resources(text: str) -> dict | None:
+    """Each lookup prints exactly one line after its @@marker. An empty line is a real value
+    (an empty string, e.g. "no display cutout"); an error line means the resource is absent."""
+    vals: dict[str, str] = {}
+    cur = None
+    for line in text.splitlines():
+        if line.startswith("@@"):
+            cur = line[2:].strip()
+            continue
+        if cur is None:
+            continue
+        v = line.strip()
+        if not (v.startswith("Error") or "Exception" in v or "Unknown command" in v):
+            vals[cur] = v.split(" -> ")[-1]   # "ref -> resolved": compare the resolved value
+        cur = None
+    return vals or None
+
+
 def capture(device_id: str, label: str) -> dict:
     d = lab_device(device_id)
     serial = d["serial"]
+    from .common import jload
+    dossier = jload(device_dir(device_id) / "dossier.json", default={})
+    res_script = resource_script(dossier.get("overlay_keys") or {})
     raw_dir = WORK / "snapshots" / device_id / f"{label}-{stamp()}"
     raw: dict[str, str] = {}
     exit_codes = {}
@@ -144,6 +178,11 @@ def capture(device_id: str, label: str) -> dict:
         exit_codes[key] = rc
         (raw_dir / f"{key}.txt").parent.mkdir(parents=True, exist_ok=True)
         (raw_dir / f"{key}.txt").write_text(out)
+    if res_script:
+        rc, out = shell(serial, res_script, timeout=900)
+        raw["resources"] = out
+        exit_codes["resources"] = rc
+        (raw_dir / "resources.txt").write_text(out)
     facts = facts_from_raw(raw)
     doc = {"device": device_id, "label": label, "taken": now(), "raw_dir": str(raw_dir),
            "exit_codes": exit_codes, "facts": facts}

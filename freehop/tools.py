@@ -18,8 +18,10 @@ import io
 import json
 import platform
 import re
+import os
 import shutil
 import stat
+import subprocess
 import tarfile
 import urllib.request
 import zipfile
@@ -54,7 +56,16 @@ TOOLS = {
                 "repo": "iBotPeaches/Apktool", "bins": ["apktool"]},
     "node": {"why": "Node.js 24 LTS for REA (distro Node is often too old)", "source": "node",
              "bins": ["node", "npm", "npx"]},
+    "f2fs-tools": {"why": "dump.f2fs with recursive dump, to extract F2FS stock partitions "
+                          "(released 1.16 lacks -r)", "source": "git-build",
+                   "bins": ["dump.f2fs", "fsck.f2fs", "mkfs.f2fs", "sload.f2fs"]},
 }
+
+# Pinned upstream commit (kernel.org). A git commit id is a content hash, so checking it out
+# verifies the source. Bump deliberately, after the tests pass with the new commit.
+F2FS_GIT = "https://git.kernel.org/pub/scm/linux/kernel/git/jaegeuk/f2fs-tools.git"
+F2FS_COMMIT = "83fd39a184df96db5def895ddc55bf68e720ef76"
+F2FS_BUILD_DEPS = ["git", "gcc", "make", "autoreconf", "automake", "libtoolize", "pkg-config"]
 
 
 def _arch() -> str:
@@ -237,6 +248,43 @@ def fetch_one(name: str) -> dict:
         root = next(p for p in d.iterdir() if p.is_dir())
         for b in spec["bins"]:
             _launcher(b, root / "bin" / b)
+    elif spec["source"] == "git-build":
+        from .common import real_tool, run
+        missing = [t for t in F2FS_BUILD_DEPS if not real_tool(t)]
+        if missing:
+            raise RLError(f"building f2fs-tools needs {', '.join(missing)} (plus uuid headers); "
+                          "see docs/install.md, f2fs-tools")
+        d = _fresh(name)
+        src = d / "src"
+        steps = [
+            ["git", "clone", "-q", F2FS_GIT, str(src)],
+            ["git", "-C", str(src), "checkout", "-q", F2FS_COMMIT],
+        ]
+        for cmd in steps:
+            cp = run(cmd, timeout=1200)
+            if cp.returncode != 0:
+                raise RLError(f"{' '.join(cmd[:3])} failed: {(cp.stderr or '')[-800:]}")
+        head = run(["git", "-C", str(src), "rev-parse", "HEAD"]).stdout.strip()
+        if head != F2FS_COMMIT:
+            raise RLError(f"f2fs-tools checkout is {head}, expected {F2FS_COMMIT}")
+        for cmd in (["sh", "-c", "autoreconf -fi"],
+                    ["sh", "-c", "./configure --disable-shared --without-selinux --without-blkid"],
+                    ["sh", "-c", f"make -j{os.cpu_count() or 2}"]):
+            cp = subprocess.run(cmd, cwd=src, capture_output=True, text=True, timeout=1800)
+            if cp.returncode != 0:
+                raise RLError(f"f2fs-tools build step `{cmd[-1]}` failed:\n{(cp.stdout + cp.stderr)[-1500:]}")
+        fsck = src / "fsck" / "fsck.f2fs"
+        if not fsck.is_file():
+            raise RLError("f2fs-tools build produced no fsck/fsck.f2fs")
+        bindir = d / "bin"
+        bindir.mkdir()
+        shutil.copy2(fsck, bindir / "fsck.f2fs")
+        shutil.copy2(src / "mkfs" / "mkfs.f2fs", bindir / "mkfs.f2fs")
+        for alias in ("dump.f2fs", "sload.f2fs"):   # one binary, mode chosen by argv[0]
+            (bindir / alias).symlink_to("fsck.f2fs")
+        for b in spec["bins"]:
+            _launcher(b, bindir / b)
+        rec.update(url=F2FS_GIT, version=F2FS_COMMIT[:12], commit=head, verified="git-commit-pin")
     elif spec["source"] == "gitiles":
         data = base64.b64decode(_get(AVB_URL, 120))
         lock = jload(LOCK, default={})
@@ -257,7 +305,7 @@ def fetch_one(name: str) -> dict:
 
 
 def fetch(names: list[str] | None) -> dict:
-    names = names or ["platform-tools", "payload-dumper-go", "avbtool"]
+    names = names or ["platform-tools", "payload-dumper-go", "avbtool", "build-tools", "f2fs-tools"]
     out = {}
     for n in names:
         try:

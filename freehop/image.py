@@ -16,6 +16,7 @@ from .common import WORK, RLError, need_tool, run
 SPARSE_MAGIC = 0xED26FF3A
 EXT4_MAGIC = 0xEF53
 EROFS_MAGIC = 0xE0F5E1E2
+F2FS_MAGIC = 0xF2F52010
 E2_HINT = "Install e2fsprogs."
 EROFS_HINT = "Install erofs-utils (CachyOS/Arch: `sudo pacman -S erofs-utils`)."
 
@@ -104,6 +105,8 @@ def detect_fs(path: Path) -> str:
         sb = f.read(64)
     if len(sb) >= 4 and struct.unpack("<I", sb[:4])[0] == EROFS_MAGIC:
         return "erofs"
+    if len(sb) >= 4 and struct.unpack("<I", sb[:4])[0] == F2FS_MAGIC:
+        return "f2fs"
     if len(sb) >= 58 and struct.unpack("<H", sb[56:58])[0] == EXT4_MAGIC:
         return "ext4"
     if _magic32(path, 0) == SPARSE_MAGIC:
@@ -152,6 +155,24 @@ def erofs_extract(img: Path, out: Path) -> Path:
     exe = need_tool("fsck.erofs", EROFS_HINT)
     out.mkdir(parents=True, exist_ok=True)
     run([exe, f"--extract={out}", str(img)], check=True, timeout=1800)
+    return out
+
+
+# ---- F2FS (Samsung and others ship stock partitions as F2FS) --------------------
+
+F2FS_HINT = ("Run `./rl tools fetch f2fs-tools` (builds upstream f2fs-tools with recursive "
+             "dump support; released 1.16 lacks it).")
+
+
+def f2fs_extract(img: Path, out: Path) -> Path:
+    exe = need_tool("dump.f2fs", F2FS_HINT)
+    cp = run([exe, "-h"], timeout=30)
+    if " -r" not in (cp.stdout or "") + (cp.stderr or ""):
+        raise RLError(f"{exe} has no recursive dump (-r). {F2FS_HINT}")
+    out.mkdir(parents=True, exist_ok=True)
+    cp = run([exe, "-r", "-f", "-o", str(out), str(img)], timeout=3600)
+    if cp.returncode != 0:
+        raise RLError(f"dump.f2fs failed: {((cp.stderr or '') + (cp.stdout or ''))[-1500:]}")
     return out
 
 

@@ -15,6 +15,8 @@ Each section is one job `step`. When a step's **done when** holds, run `./rl job
 
 The baseline is a snapshot of the **stock** system, taken by the same tool as every candidate.
 
+Build the dossier (next section) **before** the baseline. The snapshot resolves every resource the stock overlays set (`overlay_keys`), and without the dossier those values are missing from the baseline. `capture_baseline` refuses until the dossier has them.
+
 1. If `devices/<id>/snapshots/stock-*.json` exists, reuse it. Check that its `identity` vendor fingerprint matches the firmware you will keep.
 2. Otherwise the phone must run stock. Write a human step:
    - flash the full stock firmware for this phone with Odin (name the firmware build you need)

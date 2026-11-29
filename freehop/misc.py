@@ -53,11 +53,12 @@ TOOLS = {
     "lpunpack": "optional: super.img extraction (a built-in reader is used without it)",
     "lz4": "Samsung firmware (lz4)",
     "fsck.erofs": "EROFS images (erofs-utils)",
-    "aapt2": "overlay builds (./rl tools fetch build-tools)", "zipalign": "overlay builds",
+    "aapt2": "stock overlay keys for the resource diff + overlay builds (./rl tools fetch build-tools)", "zipalign": "overlay builds",
     "apksigner": "overlay builds",
     "java": "apksigner, jadx, apktool (distro JDK, e.g. openjdk 21)",
     "payload-dumper-go": "payload.bin OTA extraction (./rl tools fetch payload-dumper-go)",
     "avbtool": "vbmeta info in the dossier (./rl tools fetch avbtool)",
+    "dump.f2fs": "F2FS stock partitions, needs -r (./rl tools fetch f2fs-tools)",
     "node": "REA (maintainer shim work): Node.js 22.23.4+ / 24.22.1+ / 26.12.1+",
     "jadx": "REA APK decompilation (./rl tools fetch jadx; needs java)",
     "apktool": "REA Android resource decoding (./rl tools fetch apktool; needs java)",
@@ -76,9 +77,11 @@ def platform_info() -> dict:
     info = {"os": "unknown", "family": None, "wsl": False}
     try:
         osr = {}
-        for line in open("/etc/os-release"):
+        with open("/etc/os-release") as fh:
+            os_lines = fh.read().splitlines()
+        for line in os_lines:
             if "=" in line:
-                k, v = line.rstrip("\n").split("=", 1)
+                k, v = line.split("=", 1)
                 osr[k] = v.strip('"')
         info["os"] = osr.get("PRETTY_NAME", osr.get("ID", "unknown"))
         ids = f"{osr.get('ID', '')} {osr.get('ID_LIKE', '')}"
@@ -90,7 +93,8 @@ def platform_info() -> dict:
     except OSError:
         pass
     try:
-        info["wsl"] = "microsoft" in open("/proc/version").read().lower()
+        with open("/proc/version") as fh:
+            info["wsl"] = "microsoft" in fh.read().lower()
     except OSError:
         pass
     info["install"] = INSTALL.get(info["family"] or "", "see docs/install.md")
@@ -159,7 +163,7 @@ def report(job: str) -> dict:
                   f"excepted {d['excepted']}, unknown facts: {', '.join(d['unknown']) or '-'}", "",
                   "| fact | status | item | note |", "|---|---|---|---|"]
         for f in d["findings"]:
-            if f["status"] in ("missing", "fewer", "lost"):
+            if f["status"] in ("missing", "fewer", "lost", "differs"):
                 lines.append(f"| {f['fact']} | {'REGRESSION' if f['severity'] == 'regression' else 'excepted'}"
                              f" {f['status']} | `{f.get('item', '')}` | {f.get('excepted', '')} |")
         lines.append("")

@@ -68,11 +68,12 @@ def build(profile: str) -> MCPServer:
 
     @srv.tool()
     async def decide(job: str, action: str, question: str, options: list[str], choice: str,
-                     reason: str, evidence: list[str], feature: str | None = None) -> dict[str, Any]:
+                     reason: str, evidence: list[str], feature: str | None = None,
+                     scope: str | None = None, why_not_general: str | None = None) -> dict[str, Any]:
         """Record a decision before acting. action: flash | wipe | restore-stock | give-up |
         rule | code-change | parser-change | other. flash/wipe decisions authorise one deploy."""
         return await _call(stages.decide, job, action, question, options, choice, reason,
-                           evidence, feature)
+                           evidence, feature, scope, why_not_general)
 
     @srv.tool()
     async def deploy(job: str, flash_decision: str, wipe_decision: str | None = None,
@@ -123,13 +124,24 @@ def build(profile: str) -> MCPServer:
         @srv.tool()
         async def change(job: str, feature: str, edit: dict[str, Any], question: str,
                          options: list[str], choice: str, reason: str,
-                         evidence: list[str]) -> dict[str, Any]:
+                         evidence: list[str], scope: str,
+                         why_not_general: str = "") -> dict[str, Any]:
             """Record a package-change decision and apply ONE validated edit. edit keys:
             set_props {k:v}, unset_props [k], add_files [{src: 'firmware:...'|'pkg:...', dest:
             '/system/...', mode?, context?, why?}], remove_files [dest], add_overlays [name],
-            add_exceptions [{fact, item, reason, evidence}]."""
+            add_exceptions [{fact, item, reason, evidence}].
+            scope: generic (a mechanism that works for any device, e.g. stock_value_overlays) |
+            family (keyed on hardware/vendor facts shared by many devices) | device (LAST resort:
+            why_not_general must name what generic and family options were tried and why they fail)."""
             return await _call(stages.change, job, feature, edit, question, options, choice,
-                               reason, evidence)
+                               reason, evidence, scope, why_not_general)
+
+        @srv.tool()
+        async def stock_value_overlays(device: str) -> dict[str, Any]:
+            """Generic fix for resource_values regressions: write static RROs that restore the
+            stock values (from the latest diff). Then change(add_overlays) + prepare."""
+            from .overlay import stock_value_overlays as svo
+            return await _call(svo, device, None)
 
         @srv.tool()
         async def search_refs(query: str, max_hits: int = 20) -> dict[str, Any]:

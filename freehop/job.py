@@ -72,8 +72,22 @@ def list_jobs() -> list[dict]:
 
 # ---- decisions ------------------------------------------------------------------
 
+SCOPES = {"generic", "family", "device"}
+DEVICE_JUSTIFICATION_MIN = 60
+
+
+def check_scope(scope: str | None, why_not_general: str | None) -> None:
+    """Fixes generalise first (AGENTS.md, Generalise first). Device scope is the last resort."""
+    if scope not in SCOPES:
+        raise RLError(f"scope must be one of {sorted(SCOPES)} (generic first; device is last resort)")
+    if scope == "device" and len((why_not_general or "").strip()) < DEVICE_JUSTIFICATION_MIN:
+        raise RLError("a device-scope fix needs why_not_general: which generic mechanism and which "
+                      "family rule were tried or ruled out, with evidence, and why neither can work")
+
+
 def decide(job: str, *, question: str, options: list[str], choice: str, reason: str,
-           action: str, inputs: list[str], feature: str | None) -> dict:
+           action: str, inputs: list[str], feature: str | None,
+           scope: str | None = None, why_not_general: str | None = None) -> dict:
     if action not in ACTIONS:
         raise RLError(f"action must be one of {sorted(ACTIONS)}")
     if not inputs:
@@ -82,6 +96,8 @@ def decide(job: str, *, question: str, options: list[str], choice: str, reason: 
         raise RLError("--choice must be one of the --option values")
     if len(reason.strip()) < 15:
         raise RLError("--reason is too short to be useful to the next reader")
+    if action in {"package-change", "rule"}:
+        check_scope(scope, why_not_general)
     st = load(job)
     if feature:
         n = st["attempts"].get(feature, 0)
@@ -92,7 +108,8 @@ def decide(job: str, *, question: str, options: list[str], choice: str, reason: 
     num = len(list(ddir.glob("*.json"))) + 1 if ddir.exists() else 1
     rec = {"id": f"{num:03d}", "job": job, "at": now(), "step": st["step"], "question": question,
            "options": options, "choice": choice, "reason": reason, "action": action,
-           "inputs": inputs, "feature": feature, "outcome": None, "consumed": False}
+           "inputs": inputs, "feature": feature, "scope": scope,
+           "why_not_general": why_not_general, "outcome": None, "consumed": False}
     jdump(rec, ddir / f"{num:03d}.json")
     if feature and action in {"package-change", "code-change"}:
         st["attempts"][feature] = st["attempts"].get(feature, 0) + 1

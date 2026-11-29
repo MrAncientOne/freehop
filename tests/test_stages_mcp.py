@@ -45,9 +45,9 @@ class Sandbox(unittest.TestCase):
                 (common, "WORK", t / "work"), (snapshot, "WORK", t / "work"),
                 (common, "JOBS", t / "jobs"), (job, "JOBS", t / "jobs"),
                 (stages, "JOBS", t / "jobs"), (stages, "WORK", t / "work")]
-        from freehop import inject, logs
+        from freehop import diff, inject, logs
         mods += [(inject, "WORK", t / "work"), (inject, "JOBS", t / "jobs"),
-                 (logs, "WORK", t / "work")]
+                 (logs, "WORK", t / "work"), (diff, "WORK", t / "work")]
         self.patches = [mock.patch.object(m, n, v) for m, n, v in mods]
         for p in self.patches:
             p.start()
@@ -75,6 +75,9 @@ class StageFlow(Sandbox):
         img = self.make_image()
         r = stages.intake("poc", "a04e", image=str(img))
         self.assertEqual(r["image"]["type"], "trebledroid")
+        self.assertIn("dossier first", stages._safe(stages.capture_baseline, "poc", "stock-x")["error"])
+        common.jdump({"device": "a04e", "overlay_keys": {"android": ["dimen/status_bar_height_portrait"]}},
+                     common.device_dir("a04e") / "dossier.json")
         b = stages.capture_baseline("poc", "stock-x")
         self.assertTrue(b["stable"], b)
         p = stages.prepare("poc")
@@ -102,12 +105,25 @@ class StageFlow(Sandbox):
         stages.intake("poc", "a04e")
         bad = stages._safe(stages.change, "poc", "ims", {"add_files": [{"src": "firmware:nope.apk",
                            "dest": "/system/priv-app/x.apk"}]}, "q", ["a"], "a",
-                           "carry the stock IMS apk", ["devices/a04e/dossier.json"])
+                           "carry the stock IMS apk", ["devices/a04e/dossier.json"], "generic")
         self.assertIn("error", bad)
         self.assertEqual(job.decisions("poc"), [])     # nothing recorded on a bad edit
         ok = stages.change("poc", "ims", {"set_props": {"persist.sys.phh.example": "1"}}, "q",
-                           ["a"], "a", "placeholder prop for the test", ["x"])
+                           ["a"], "a", "placeholder prop for the test", ["x"], "family")
         self.assertEqual(ok["attempts"], 1)
+
+    def test_device_scope_needs_justification(self):
+        stages.intake("poc", "a04e")
+        edit = {"set_props": {"persist.sys.phh.example": "1"}}
+        r = stages._safe(stages.change, "poc", "x", edit, "q", ["a"], "a",
+                         "placeholder prop for the test", ["x"], "device", "it works")
+        self.assertIn("why_not_general", r["error"])
+        self.assertIn("scope", stages._safe(stages.change, "poc", "x", edit, "q", ["a"], "a",
+                                            "placeholder prop for the test", ["x"], "")["error"])
+        ok = stages.change("poc", "x", edit, "q", ["a"], "a", "placeholder prop for the test",
+                           ["x"], "device", "stock_value_overlays does not cover props; no HAL or "
+                           "platform fact separates this phone from its family (dossier diff)")
+        self.assertEqual(job.decisions("poc")[-1]["scope"], "device")
 
     def test_read_artifact_is_confined(self):
         self.assertIn("error", stages._safe(stages.read_artifact, "../../etc/passwd"))
