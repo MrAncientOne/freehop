@@ -61,6 +61,13 @@ grep -n "<keyword>" research/gsi-quirk-catalog.md
 
 - **Leads:** catalog §1c/§1g rows for the OEM. Samsung sensor and fingerprint quirks are framework patches (TrebleDroid props like `persist.sys.phh.samsung_sensors`, `persist.sys.phh.fod.samsung`), so they work only on TrebleDroid-type images.
 
+## Missing classes or methods in an OEM app (`missing_class_or_method`)
+
+The carried OEM app (IMS, camera) calls framework APIs that the GSI lacks.
+- **Evidence:** the signature's class and method name, and the stock APK under `work/firmware/<id>/extracted/`.
+- **Leads:** decompile the stock APK with REA (docs/install.md, REA) and list its references to the missing class. That list is the shim surface. Check whether the class lives in an OEM framework jar in the dossier (`apps` and `permission_files` show what stock ships).
+- A shim is code: on a data-only image this is a wall. Record it with the class list as evidence, so a Pipeline 1 build can supply the shim later.
+
 ## SELinux denials
 
 Record them, then find the mismatch they point at: a vendor service with no matching system policy. Adding allow rules or permissive domains is outside this tool's reach by design. When a denial blocks a feature, the feature is a wall for this image, and the evidence goes in the report.

@@ -29,6 +29,7 @@ The baseline is a snapshot of the **stock** system, taken by the same tool as ev
 
 1. The human provides the stock firmware archive (for Samsung, the zip with `AP_*.tar.md5`). Put it under `firmware/` (untracked).
 2. `./rl firmware extract <id> <path>`, then `./rl firmware dossier <id>`.
+   Extraction handles Odin tarballs (`AP_*.tar.md5`, lz4), zips, raw or sparse images and `super`. OTA zips with `payload.bin` (most non-Samsung A/B phones) aren't extracted yet. For those, record a decision and either ask the human for factory images or extend `freehop/dossier.py` with a tested payload extractor. REA reads payload manifests but only extracts small REPLACE-only images.
 3. Read `devices/<id>/dossier.json`: platform, vendor API level, VNDK version, HAL list, and the `candidates` for IMS, camera and carrier apps. Write the key facts into NOTES.md with paths.
 
 **Done when** the dossier exists and NOTES.md records platform, vendor API level and the candidate system-side blobs.

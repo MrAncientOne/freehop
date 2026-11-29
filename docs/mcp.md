@@ -40,6 +40,10 @@ In Claude Code there's a second route: run `./rl deploy <job> --flash-decision <
 
 Compaction (for whatever reason) keeps the high-level picture. The exact state lives in `jobs/<job>/` and `devices/<id>/`, and `status(job)` returns it in a few lines. After a compaction, a new session or a usage-limit stop, the first call is `status(job)`. Anything precise (decision ids, attempt counts, evidence paths, the verdict) is taken from tool results, never from the summary.
 
+## Alongside REA
+
+In maintainer dev mode, REA's own MCP server (docs/install.md, REA) can sit next to freehop for APK decompilation and signature checks. Its findings are evidence like any other: cite the APK path and the class or method in `change`.
+
 ## Modes
 
 - **Dev mode** (now, while the tools meet real phones): shell + MCP tools. The agent can fix parsers and tools, with tests (AGENTS.md, Changing the tools).

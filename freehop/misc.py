@@ -55,6 +55,9 @@ TOOLS = {
     "fsck.erofs": "EROFS images (erofs-utils)",
     "aapt2": "overlay builds (SDK build-tools)", "zipalign": "overlay builds",
     "apksigner": "overlay builds",
+    "node": "REA (maintainer shim work): Node.js 22.23.4+ / 24.22.1+ / 26.12.1+",
+    "jadx": "REA APK decompilation (with a full JDK)",
+    "apktool": "REA Android resource decoding",
 }
 
 
@@ -108,6 +111,18 @@ def doctor() -> dict:
     pending = [p.parent.name for p in JOBS.glob("*/HUMAN.md")]
     problems = []
     plat = platform_info()
+    node = real_tool("node")
+    if node:
+        v = run([node, "--version"]).stdout.strip().lstrip("v")
+        tools["node"] = f"{node} ({v})"
+        try:
+            major, minor, patch = (int(x) for x in v.split(".")[:3])
+            ok_node = (major == 22 and (minor, patch) >= (23, 4)) or \
+                (major == 24 and (minor, patch) >= (22, 1)) or (major, minor, patch) >= (26, 12, 1)
+        except ValueError:
+            ok_node = False
+        if not ok_node:
+            tools["node"] += " - too old for REA (docs/install.md, REA)"
     if missing_required:
         problems.append(f"missing required tools: {', '.join(missing_required)}. "
                         f"Install: {plat['install']}")

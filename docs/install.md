@@ -24,6 +24,19 @@ source env.sh            # fish: source env.fish
 ./rl doctor
 ```
 
+## REA (maintainer work: shims, APK analysis)
+
+[REA](https://github.com/morluto/rea) (npm `rea-agents`) is an MCP server for reverse engineering. freehop uses it for maintainer work:
+- decompiling a stock OEM APK (an IMS or camera app) to see which classes and methods it calls, which is the shim surface behind `missing_class_or_method` log signatures
+- inspecting APK signers, to check platform-signature requirements
+
+The consumer path doesn't need it.
+
+- **Node.js** 22.23.4+, 24.22.1+ or 26.12.1+. Distro Node is often older: use your distro's newer stream, NodeSource or nvm.
+- **APK analysis** needs headless JADX plus a full JDK. Resource decoding needs Apktool. Install these from your distro or the projects' releases, and put them on `PATH`.
+- **Registering it:** `npx rea-agents setup`. Setup is interactive: you choose the agents and approve the config changes. Because it edits agent configuration, it's a **human step**. The agent can install Node, a JDK, JADX and Apktool, and `./rl doctor` shows what's still missing.
+- **Run mode:** REA can also drive a phone over adb (file and APK transfers). Its adb calls go through the guard wrappers when `env.sh` is sourced, but keep REA out of unattended run-mode sessions. It's a dev-mode tool.
+
 ## Windows 11: WSL2
 
 The repo and all tools run inside WSL2. Windows only passes the USB phone through, and runs Odin for the Samsung human steps.
