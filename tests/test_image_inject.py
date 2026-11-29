@@ -5,8 +5,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from romlab.image import ImageView, classify, detect_fs, unsparse
-from romlab.inject import inject_ext4
+from freehop.image import ImageView, classify, detect_fs, unsparse
+from freehop.inject import inject_ext4
 
 HAVE_E2FS = all(shutil.which(t) for t in ("mke2fs", "debugfs", "e2fsck", "resize2fs", "dumpe2fs"))
 
@@ -82,10 +82,10 @@ class Ext4(unittest.TestCase):
             bp = view.cat("/system/build.prop")
             self.assertIn("ro.build.flavor=td_arm64_bvN-userdebug", bp)
             self.assertIn("persist.sys.phh.example=true", bp)
-            # re-injecting replaces the romlab block instead of stacking it
+            # re-injecting replaces the freehop block instead of stacking it
             inject_ext4(img, {"persist.sys.phh.example": "false"}, [], tmp)
             bp = ImageView(img).cat("/system/build.prop")
-            self.assertEqual(bp.count("# --- romlab package"), 1)
+            self.assertEqual(bp.count("# --- freehop package"), 1)
             self.assertIn("persist.sys.phh.example=false", bp)
             fsck = subprocess.run(["e2fsck", "-fn", str(img)], capture_output=True)
             self.assertEqual(fsck.returncode, 0, fsck.stdout)

@@ -39,7 +39,7 @@ No signing keys exist in this proof of concept. `work/keys/` holds only a throwa
 
 | Path | What | Tracked |
 |---|---|---|
-| `romlab/` | the tool code behind `./rl` | yes |
+| `freehop/` | the tool code behind `./rl` | yes |
 | `jobs/<job>/` | state, decisions, injections, REPORT.md, HUMAN.md | yes |
 | `devices/<id>/` | dossier, snapshot facts, diffs, `diff-exceptions.json`, `package/`, NOTES.md | yes |
 | `rules/` | quirk rules (dossier facts → props), each citing its source | yes |
@@ -56,6 +56,6 @@ No signing keys exist in this proof of concept. `work/keys/` holds only a throwa
 
 ## Changing the tools
 
-Fix tool bugs in `romlab/` with a test in `tests/` that fails before the fix. Run `python3 -m unittest discover -s tests -t .` and make it pass before committing. Parsers stay generic: when a snapshot fact comes back unknown, widen the extractor so it handles both stock and GSI output, and add the real output as a test fixture. Record such changes as `parser-change` decisions.
+Fix tool bugs in `freehop/` with a test in `tests/` that fails before the fix. Run `python3 -m unittest discover -s tests -t .` and make it pass before committing. Parsers stay generic: when a snapshot fact comes back unknown, widen the extractor so it handles both stock and GSI output, and add the real output as a test fixture. Record such changes as `parser-change` decisions.
 
 Commit small and often, with imperative subjects (`snapshot: parse AIDL camera ids`). Commit messages carry no AI attribution trailers.

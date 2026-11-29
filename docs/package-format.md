@@ -28,7 +28,7 @@
 
 (The prop name above is a placeholder, not a real TrebleDroid prop.)
 
-- `props` are appended to the image's `/system/build.prop` inside one romlab block. Re-injecting replaces the block. They are merged over `rules-applied.json` props, so the package wins.
+- `props` are appended to the image's `/system/build.prop` inside one freehop block. Re-injecting replaces the block. They are merged over `rules-applied.json` props, so the package wins.
 - `files[].src` prefixes:
   - `pkg:` is relative to `devices/<id>/package/`. Use it for files you author, like permission XMLs.
   - `firmware:` is relative to `work/firmware/<id>/extracted/`. Use it for OEM blobs, which stay on the user's machine and are never committed.
@@ -51,4 +51,4 @@
 
 ## EROFS
 
-Inject writes ext4 only. EROFS cannot be modified in place, and repacking it correctly needs the image's file contexts and fs_config. This proof of concept doesn't do that yet. Options for an EROFS GSI: flash it unmodified (empty package), ask the human for an ext4 build, or extend `romlab/inject.py` with tests.
+Inject writes ext4 only. EROFS cannot be modified in place, and repacking it correctly needs the image's file contexts and fs_config. This proof of concept doesn't do that yet. Options for an EROFS GSI: flash it unmodified (empty package), ask the human for an ext4 build, or extend `freehop/inject.py` with tests.

@@ -6,8 +6,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from romlab import common, flash, job, snapshot
-from romlab.common import RLError
+from freehop import common, flash, job, snapshot
+from freehop.common import RLError
 
 FAKE_BIN = Path(__file__).parent / "fake_bin"
 

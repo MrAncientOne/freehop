@@ -1,7 +1,7 @@
 import unittest
 
-from romlab.diff import compare
-from romlab.snapshot import facts_from_raw
+from freehop.diff import compare
+from freehop.snapshot import facts_from_raw
 
 STOCK = {
     "getprop": "[ro.product.model]: [SM-A042F]\n[ro.serialno]: [SECRET123]\n[ro.board.platform]: [mt6765]\n",

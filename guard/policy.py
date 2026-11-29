@@ -1,7 +1,7 @@
 """Guard policy shared by the PATH wrappers (guard/bin/*) and the Claude Code hook.
 
 This prevents mistakes; it is not a security boundary against a hostile process.
-The authoritative checks live in romlab/flash.py (allowlists, decisions, fastbootd check).
+The authoritative checks live in freehop/flash.py (allowlists, decisions, fastbootd check).
 """
 from __future__ import annotations
 

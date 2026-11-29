@@ -1,4 +1,4 @@
-# romlab: GSI-to-stock proof of concept
+# freehop: GSI-to-stock proof of concept
 
 Run a GSI of your choice on your phone as close to stock as possible, keeping the phone's own vendor, kernel and firmware. An AI agent orchestrates, the `./rl` tools do the work and decide pass/fail, and you do the physical and risky steps.
 

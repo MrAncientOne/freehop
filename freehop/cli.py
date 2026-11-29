@@ -9,7 +9,7 @@ from .common import EXIT_OK, EXIT_VERDICT_FAIL, RLError, die, emit
 
 
 def main(argv: list[str] | None = None) -> int:
-    p = argparse.ArgumentParser(prog="rl", description="romlab proof-of-concept tools")
+    p = argparse.ArgumentParser(prog="rl", description="freehop proof-of-concept tools")
     sub = p.add_subparsers(dest="cmd", required=True)
 
     sub.add_parser("doctor", help="check tools, guard, lab devices, pending human steps")

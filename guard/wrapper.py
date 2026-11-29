@@ -18,7 +18,7 @@ elif name == "adb":
 else:
     ok, why = True, "ok"
 if not ok:
-    print(f"romlab guard: refused `{name} {' '.join(args)}`: {why}", file=sys.stderr)
+    print(f"freehop guard: refused `{name} {' '.join(args)}`: {why}", file=sys.stderr)
     sys.exit(2)
 bindir = os.path.join(HERE, "bin")
 path = [p for p in os.environ.get("PATH", "").split(os.pathsep)
@@ -27,5 +27,5 @@ for d in path:
     cand = os.path.join(d, name)
     if os.path.isfile(cand) and os.access(cand, os.X_OK):
         os.execv(cand, [cand] + args)
-print(f"romlab guard: {name} not found on PATH", file=sys.stderr)
+print(f"freehop guard: {name} not found on PATH", file=sys.stderr)
 sys.exit(127)

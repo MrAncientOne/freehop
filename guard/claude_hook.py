@@ -20,6 +20,6 @@ elif tool in ("Edit", "Write", "MultiEdit", "NotebookEdit"):
 else:
     ok, why = True, "ok"
 if not ok:
-    print(f"romlab guard: {why}", file=sys.stderr)
+    print(f"freehop guard: {why}", file=sys.stderr)
     sys.exit(2)
 sys.exit(0)

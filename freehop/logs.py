@@ -114,7 +114,7 @@ def capture_boot(device_id: str, seconds: int) -> dict:
                 time.sleep(2)
                 continue
             reconnects += 1
-            f.write(f"\n--- romlab: adb connected (session {reconnects}) ---\n")
+            f.write(f"\n--- freehop: adb connected (session {reconnects}) ---\n")
             f.flush()
             import subprocess
             p = subprocess.Popen([adb_bin(), "-s", serial, "logcat", "-b", "all", "-v", "threadtime"],

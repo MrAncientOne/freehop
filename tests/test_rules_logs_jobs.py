@@ -3,9 +3,9 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from romlab import common, job, rules
-from romlab.common import RLError
-from romlab.logs import filter_text, normalise
+from freehop import common, job, rules
+from freehop.common import RLError
+from freehop.logs import filter_text, normalise
 
 DOSSIER = {"props": {"ro.board.platform": "mt6765"},
            "hals": ["vendor.mediatek.hardware.mtkradioex@1.0::IMtkRadioEx/imsSlot1"],

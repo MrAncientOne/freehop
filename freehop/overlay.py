@@ -42,7 +42,7 @@ def _key() -> tuple[Path, Path]:
     run([openssl, "pkcs8", "-topk8", "-inform", "PEM", "-outform", "DER", "-nocrypt",
          "-in", str(pem), "-out", str(pk8)], check=True)
     run([openssl, "req", "-new", "-x509", "-key", str(pem), "-out", str(cert), "-days", "3650",
-         "-subj", "/CN=romlab-local-overlay"], check=True)
+         "-subj", "/CN=freehop-local-overlay"], check=True)
     return pk8, cert
 
 

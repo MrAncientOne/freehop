@@ -15,7 +15,7 @@ from .common import JOBS, WORK, RLError, device_dir, jdump, jload, need_tool, no
 from .image import E2_HINT, debugfs, detect_fs, ext4_cat, ext4_exists, prepare_raw
 
 DEFAULT_CONTEXT = "u:object_r:system_file:s0"
-PROP_MARK = "# --- romlab package"
+PROP_MARK = "# --- freehop package"
 _SAFE_DEST = re.compile(r"^/system/[A-Za-z0-9._@+/-]+$")
 
 
@@ -148,7 +148,7 @@ def inject_ext4(img: Path, props: dict, files: list[dict], tmp: Path) -> list[di
         bp = "/system/build.prop" if ext4_exists(img, "/system/build.prop") else "/build.prop"
         text = ext4_cat(img, bp)
         text = text.split(f"\n{PROP_MARK}")[0].rstrip("\n") + "\n"
-        text += f"{PROP_MARK} (romlab {now()}) ---\n"
+        text += f"{PROP_MARK} (freehop {now()}) ---\n"
         for k, v in sorted(props.items()):
             if not re.fullmatch(r"[A-Za-z0-9._-]+", k) or "\n" in str(v):
                 raise RLError(f"bad prop {k!r}")

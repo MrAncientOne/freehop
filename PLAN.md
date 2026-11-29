@@ -27,7 +27,7 @@ A shared Android system image ("the base") that runs on any unlockable phone tha
 | Shim analysis | REA (missing-method tracing, Frida), jadx, Ghidra, readelf/nm (§3) | — |
 | Build / sign | AOSP build, `sign_target_files_apks`, `ota_from_target_files`, avbroot where relocking is supported | — |
 | Lab | adb, fastboot/fastbootd, Mobly, uiautomator2, OboeTester, Camera ITS, CTS-on-GSI, uhubctl (§5) | Test cases, the Tier-0 snapshot/diff tool |
-| Agent interface | Official MCP Python SDK, plus REA's own MCP server | `romlab` MCP server (~300–500 lines of wrappers) |
+| Agent interface | Official MCP Python SDK, plus REA's own MCP server | `freehop` MCP server (~300–500 lines of wrappers) |
 | Home kit | MTF Mapper, OpenCV ArUco, colour-checker detection (§5b, unverified) | Chart PDF, capture/compare app |
 
 ## Hardware to start
@@ -87,7 +87,7 @@ This diff is the oracle for everything after it, so it comes before any agent wo
 - Carry the IMS app, camera extension jar, CarrierSettings and the eSIM app for phone 1.
 - **Exit:** phone 1's Tier-0 diff against stock is empty except for documented hard walls (§4).
 
-### Phase 4: lab runner + `romlab` MCP server
+### Phase 4: lab runner + `freehop` MCP server
 
 - MCP tools:
   - `inventory`, `diff`, `build`, `flash`, `run`, `artifacts`, `restore_stock`
