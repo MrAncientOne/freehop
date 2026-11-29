@@ -1,6 +1,10 @@
 # Contributing
 
-freehop follows the workflow most established projects use: **issue → discussion → approval → implementation → verified on hardware → pull request → review → merge.** Contributors are people. An AI may draft and implement, but a person files every issue, a maintainer approves, and a person verifies on a real phone before any pull request opens. Commits and pull requests carry no AI attribution.
+freehop follows the workflow most established projects use: **issue → discussion → approval → implementation → verified on hardware → pull request → review → merge.**
+
+- **Anyone** can open issues and pull requests, under their own account.
+- **Merging** is limited to the maintainers in `.github/CODEOWNERS`: the owner and a small trusted set.
+- **Same order with or without an AI:** a person files the issue, a maintainer approves, and a person verifies on a real phone before the pull request opens.
 
 Documentation-only changes (`*.md`, `docs/`, `research/`) skip straight to a pull request.
 
@@ -15,7 +19,7 @@ A regression no check caught, or any code or coverage change, starts as an issue
 - any workaround, with its source
 - scrubbed evidence
 
-The AI drafts it from the run (`draft_issue`, or `./rl coverage draft-issue <job> spec.json`) and gives you the `gh issue create` command. **You file it.** The tools refuse to let an agent create, edit, label or close issues.
+If you work with an AI, it drafts the issue from the run (`draft_issue`, or `./rl coverage draft-issue <job> spec.json`) and gives you the `gh issue create` command. **You file it.** The tools refuse to let an agent create, edit, label or close issues.
 
 ## 2. Triage and discussion
 
@@ -54,7 +58,7 @@ This is Android's "Verified" label, done by a person on a phone. The tool checks
 
 ## 6. Pull request
 
-The AI may open it once 1 to 5 are done: `./rl coverage pr <id>` (MCP `coverage_pr`). It is opened from your account, so contributors are real people. The body says `Closes #N` and adds a "Verified on real hardware" section. Direct `gh pr create` is refused for agents.
+Open it from your own account once 1 to 5 are done. With an AI, `./rl coverage pr <id>` (MCP `coverage_pr`) opens it for you, and refuses before then. The body says `Closes #N` and adds a "Verified on real hardware" section. Direct `gh pr create` is refused for agents.
 
 ## 7. Review and merge
 
@@ -69,4 +73,8 @@ GitHub settings aren't files, so a maintainer sets these by hand:
   - require the status checks `tests` and `gate`
   - require conversation resolution
   - block force pushes
-- **Reviews:** GitHub doesn't let a PR's author approve it. With one maintainer, who is also the author of PRs opened from their account, set required approvals to 0 and rely on the status checks and your own review. Once a second maintainer exists, require 1 approval and "Require review from Code Owners".
+- **Who merges:**
+  - Require 1 approving review and "Require review from Code Owners".
+  - Restrict merging and pushing to `main` to the maintainers (a ruleset with only them on the bypass list, or "Restrict who can push").
+  - Contributors' pull requests are then merged only after a maintainer approves.
+- **A maintainer's own pull requests:** GitHub doesn't let an author approve their own PR. Another trusted maintainer reviews it, or, while there's only one maintainer, that maintainer is on the ruleset's bypass list. The `tests` and `gate` checks still apply to everyone.

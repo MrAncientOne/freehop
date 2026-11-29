@@ -89,4 +89,4 @@ No signing keys exist in this proof of concept. `work/keys/` holds only a throwa
 
 Fix tool bugs in `freehop/` with a test in `tests/` that fails before the fix. Run `python3 -m unittest discover -s tests -t .` and make it pass before committing. Parsers stay generic: when a snapshot fact comes back unknown, widen the extractor so it handles both stock and GSI output, and add the real output as a test fixture. Record such changes as `parser-change` decisions.
 
-Commit small and often, with imperative subjects (`snapshot: parse AIDL camera ids`). Commit messages carry no AI attribution trailers.
+Commit small and often, with imperative subjects (`snapshot: parse AIDL camera ids`). When you commit for the maintainer (`git config user.name` is MrAncientOne), commits carry only that identity, with no AI attribution trailers or other names. Contributors follow their own practice.
