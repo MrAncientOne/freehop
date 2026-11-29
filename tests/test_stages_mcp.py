@@ -45,7 +45,8 @@ class Sandbox(unittest.TestCase):
                 (common, "WORK", t / "work"), (snapshot, "WORK", t / "work"),
                 (common, "JOBS", t / "jobs"), (job, "JOBS", t / "jobs"),
                 (stages, "JOBS", t / "jobs"), (stages, "WORK", t / "work")]
-        from freehop import diff, inject, logs
+        from freehop import diff, inject, logs, misc
+        mods += [(misc, "JOBS", t / "jobs")]
         mods += [(inject, "WORK", t / "work"), (inject, "JOBS", t / "jobs"),
                  (logs, "WORK", t / "work"), (diff, "WORK", t / "work")]
         from freehop import probes
@@ -102,6 +103,35 @@ class StageFlow(Sandbox):
         st = stages.status("poc")["job"]
         self.assertEqual(st["step"], "report")
         self.assertEqual(st["unused_flash_decisions"], [])
+
+    def test_no_baseline_loop(self):
+        """No stock snapshot: the dossier is the reference, everything still runs, nothing PASSes."""
+        img = self.make_image()
+        stages.intake("nb", "a04e", image=str(img))
+        r = stages._safe(stages.evaluate, "nb")
+        self.assertEqual(r["kind"], "prerequisite")            # no dossier either: says what to do
+        common.jdump({"device": "a04e", "hals": ["android.hardware.light.ILights/default"],
+                      "declared_features": ["android.hardware.camera", "android.hardware.telephony"],
+                      "overlay_values": {"android:dimen/status_bar_height_portrait": "32.000000dp"},
+                      "overlay_keys": {"android": ["dimen/status_bar_height_portrait"]}},
+                     common.device_dir("a04e") / "dossier.json")
+        e = stages.evaluate("nb")
+        self.assertEqual(e["verdict"], "NO-BASELINE")
+        self.assertIn("suspects_file", e)
+        self.assertEqual(e["coverage"]["guarantee"], "not available")
+        self.assertIn("static (dossier)", e["coverage"]["baseline"])
+        self.assertTrue(job.decisions("nb") == [] or all(d.get("outcome", {}) is None or
+                        d["outcome"]["result"] != "pass" for d in job.decisions("nb")))
+        inv = stages.investigate("nb", "hals")
+        self.assertIn("baseline_note", inv)
+        g = stages.guided_next("nb")
+        self.assertEqual(g["label"], e["candidate"])
+        self.assertIsNotNone(g["next"])                        # hardware from the firmware
+        fin = stages.finish("nb")
+        self.assertEqual(fin["verdict"], "NO-BASELINE")
+        rep = (self.t / "jobs" / "nb" / "REPORT.md").read_text()
+        self.assertIn("NO-BASELINE", rep)
+        self.assertNotIn("verdict **FAIL**", rep)
 
     def test_change_validates_before_recording(self):
         stages.intake("poc", "a04e")

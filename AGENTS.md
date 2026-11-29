@@ -14,6 +14,7 @@ Every statement you act on rests on **evidence**: an artifact you can name by pa
 
 - Property names, overlay keys, HAL names, package names and file paths are **copied** from evidence. If you can't find one with `grep -rn` in `refs/`, the dossier or the device, it is **unverified**. Say so, and keep it out of packages and rules until a test confirms it.
 - Ranking when sources disagree: what the device and its firmware show > `refs/` source > `research/gsi-quirk-catalog.md` citations > primary web docs. Recollection alone never counts.
+- With no stock snapshot, `evaluate` compares against the stock firmware's dossier, and everything it finds is a **suspect**, never a regression or a pass (`NO-BASELINE`; docs/workflow.md, No stock baseline yet).
 - The **verdict** is the coverage guarantee (`coverage_status`, docs/coverage.md): every applicable requirement proven, none regressed. It's built from `intake` (preflight), `evaluate` / `./rl diff`, `wait` / `./rl wait-boot` and the guided sessions (`guided_next` / `guided_record`). Report a feature as working only when its requirement is proven. When one regresses, start from its `on_fail` lead.
 - `research/gsi-quirk-catalog.md` is large: `grep` it for the quirk you're on instead of reading it whole.
 

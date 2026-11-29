@@ -197,7 +197,8 @@ def _vintf(tree: Path) -> tuple[list[str], dict]:
                     hals.add(f"{name}.{txt}")
                 else:
                     ver = (hal.findtext("version") or "").strip()
-                    hals.add(f"{name}@{txt}" if "@" in txt else f"{name}@{ver}::{txt}")
+                    # HIDL fqname text is "@<ver>::<iface>/<inst>" already
+                    hals.add(f"{name}{txt}" if txt.startswith("@") else f"{name}@{ver}::{txt}")
             for itf in hal.iter("interface"):
                 iname = (itf.findtext("name") or "").strip()
                 for inst in itf.iter("instance"):
@@ -237,6 +238,43 @@ RES_TYPES = {"bool", "dimen", "integer", "string", "fraction", "color"}  # cmd o
 MAX_RESOURCE_KEYS = 600
 
 
+_VALUES: dict[str, set] = {}
+
+
+def parse_aapt2_resources(text: str) -> tuple[set[str], dict[str, str]]:
+    """`aapt2 dump resources` -> ({type/name}, {type/name: default-config value}). Only types
+    `cmd overlay lookup` can resolve; a value is the line `() <value>` right after the entry."""
+    names, values = set(), {}
+    for t, name, val in re.findall(r"resource 0x[0-9a-fA-F]+ (\w+)/([\w.]+)[^\n]*(?:\n\s*\(\)\s*([^\n]*))?",
+                                   text):
+        if t not in RES_TYPES:
+            continue
+        names.add(f"{t}/{name}")
+        if val.strip():
+            values[f"{t}/{name}"] = val.strip()
+    return names, values
+
+
+def overlay_values() -> dict:
+    """Static stock values from the overlay APKs read by the last _overlay_keys call. A key set to
+    different values by two overlays is left out (which one wins depends on runtime priority)."""
+    return {k: next(iter(v)) for k, v in sorted(_VALUES.items()) if len(v) == 1}
+
+
+def declared_features(trees: list[Path]) -> list[str]:
+    """<feature name=...> from every stock permissions XML: what stock declares to apps."""
+    feats = set()
+    for t in trees:
+        for f in list(t.rglob("etc/permissions/*.xml")) + list(t.rglob("etc/sysconfig/*.xml")):
+            try:
+                for el in ET.parse(f).getroot().iter("feature"):
+                    if el.get("name"):
+                        feats.add(el.get("name"))
+            except (ET.ParseError, OSError):
+                continue
+    return sorted(feats)
+
+
 def _overlay_keys(ext: Path, overlay_apks: list[str]) -> dict:
     """Which resources the OEM's own overlays change, per target package (via aapt2).
 
@@ -248,6 +286,7 @@ def _overlay_keys(ext: Path, overlay_apks: list[str]) -> dict:
     if not aapt2:
         return {"_missing": "aapt2 not found: `./rl tools fetch build-tools`"}
     keys: dict[str, set] = {}
+    _VALUES.clear()
     for rel in overlay_apks:
         apk = ext / rel
         man = run([aapt2, "dump", "xmltree", "--file", "AndroidManifest.xml", str(apk)], timeout=60)
@@ -255,9 +294,12 @@ def _overlay_keys(ext: Path, overlay_apks: list[str]) -> dict:
         if not m:
             continue
         res = run([aapt2, "dump", "resources", str(apk)], timeout=120)
-        for t, name in re.findall(r"resource 0x[0-9a-fA-F]+ (\w+)/([\w.]+)", res.stdout or ""):
-            if t in RES_TYPES:
-                keys.setdefault(m.group(1), set()).add(f"{t}/{name}")
+        names, values = parse_aapt2_resources(res.stdout or "")
+        keys.setdefault(m.group(1), set()).update(names)
+        for k, v in values.items():
+            _VALUES.setdefault(f"{m.group(1)}:{k}", set()).add(v)
+        if not keys[m.group(1)]:
+            del keys[m.group(1)]
     out = {pkg: sorted(v) for pkg, v in sorted(keys.items())}
     total = sum(len(v) for v in out.values())
     if total > MAX_RESOURCE_KEYS:
@@ -325,6 +367,8 @@ def build(device_id: str) -> dict:
         "permission_files": perms,
         "avb": _load_avb(device_id),
         "overlay_keys": _overlay_keys(ext, overlays),
+        "overlay_values": overlay_values(),
+        "declared_features": declared_features([p for p in ext.iterdir() if p.is_dir()]) if ext.exists() else [],
         "candidates": {
             "ims": [a["path"] for a in apps if re.search(r"ims", a["path"], re.I)],
             "camera": [a["path"] for a in apps if re.search(r"camera", a["path"], re.I)],

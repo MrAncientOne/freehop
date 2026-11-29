@@ -1,0 +1,60 @@
+Binary APK
+Package name=com.mediatek.frameworkresoverlay id=7f
+  type array id=01 entryCount=3
+    resource 0x7f010000 array/config_autoBrightnessLcdBacklightValues
+      () (array) size=10
+        [5, 26, 47, 57, 
+         61, 95, 146, 186, 
+         235, 255]
+      Flag disabled values:
+    resource 0x7f010001 array/config_autoBrightnessLevels
+      () (array) size=9
+        [20, 50, 100, 200, 
+         400, 1000, 2000, 3000, 
+         5000]
+      Flag disabled values:
+    resource 0x7f010002 array/config_biometric_sensors
+      () (array) size=1
+        ["0:2:15"]
+      Flag disabled values:
+  type bool id=02 entryCount=4
+    resource 0x7f020000 bool/config_dozeAfterScreenOff
+      () true
+      Flag disabled values:
+    resource 0x7f020001 bool/config_powerDecoupleAutoSuspendModeFromDisplay
+      () true
+      Flag disabled values:
+    resource 0x7f020002 bool/config_powerDecoupleInteractiveModeFromDisplay
+      () true
+      Flag disabled values:
+    resource 0x7f020003 bool/config_showNavigationBar
+      () true
+      Flag disabled values:
+  type dimen id=03 entryCount=3
+    resource 0x7f030000 dimen/config_screenBrightnessSettingDefaultFloat
+      () -2
+      Flag disabled values:
+    resource 0x7f030001 dimen/config_screenBrightnessSettingMaximumFloat
+      () 1
+      Flag disabled values:
+    resource 0x7f030002 dimen/config_screenBrightnessSettingMinimumFloat
+      () 0.0392157
+      Flag disabled values:
+  type integer id=04 entryCount=4
+    resource 0x7f040000 integer/config_screenBrightnessDoze
+      () 5
+      Flag disabled values:
+    resource 0x7f040001 integer/config_screenBrightnessSettingDefault
+      () 37
+      Flag disabled values:
+    resource 0x7f040002 integer/config_screenBrightnessSettingMinimum
+      () 3
+      Flag disabled values:
+    resource 0x7f040003 integer/config_shortPressOnPowerBehavior
+      () 1
+      Flag disabled values:
+  type string id=05 entryCount=1
+    resource 0x7f050000 string/config_dozeComponent
+      () "com.android.systemui/com.android.systemui.doze.DozeService"
+      Flag disabled values:
+  type xml id=06 entryCount=1

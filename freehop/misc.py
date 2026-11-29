@@ -158,10 +158,22 @@ def report(job: str) -> dict:
     st = jobs.load(job)
     dev = st["device"]
     decs = jobs.decisions(job)
-    diffs = sorted((device_dir(dev) / "diffs").glob("*.json"), key=lambda p: p.stat().st_mtime)
+    diffs = sorted((p for p in (device_dir(dev) / "diffs").glob("*.json")
+                    if not p.name.endswith(".suspects.json")), key=lambda p: p.stat().st_mtime)
     lines = [f"# Parity report: {job}", "", f"- device: {dev}", f"- image: {st.get('image')}",
              f"- step: {st['step']}", f"- generated: {now()}", ""]
-    if diffs:
+    sus = sorted((device_dir(dev) / "diffs").glob("*.suspects.json"), key=lambda p: p.stat().st_mtime)
+    if not st.get("baseline") and sus:
+        s = jload(sus[-1])
+        lines += [f"## No stock baseline: {sus[-1].name}", "",
+                  f"verdict **NO-BASELINE**. {s['caveat']}", "",
+                  f"{s['suspects']} suspects (inferred, not proven); unknown facts: "
+                  f"{', '.join(s['unknown_facts']) or '-'}", "",
+                  "| fact | item | why |", "|---|---|---|"]
+        for f in s["findings"]:
+            lines.append(f"| {f['fact']} | `{f.get('item', '')}` | {f.get('why', '')} |")
+        lines.append("")
+    elif diffs:
         d = jload(diffs[-1])
         lines += [f"## Latest diff: {diffs[-1].name}", "",
                   f"verdict **{d['verdict']}**, regressions {d['regressions']}, "

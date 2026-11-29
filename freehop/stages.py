@@ -407,13 +407,21 @@ def _sha256(p: Path) -> str:
     return h.hexdigest()
 
 
+def _base(st: dict) -> str:
+    """The stock reference: the stock snapshot when there is one, otherwise the static stock
+    facts from the dossier (no-baseline mode, nobaseline.py)."""
+    if st.get("baseline"):
+        return st["baseline"]
+    from .nobaseline import ensure_static
+    return ensure_static(st["device"])
+
+
 def evaluate(job: str) -> dict:
     from .diff import run_diff
     from .snapshot import capture
     st = _st(job)
-    dev, base = st["device"], st.get("baseline")
-    if not base:
-        raise RLError("no baseline; capture_baseline on stock first")
+    dev = st["device"]
+    base = _base(st)
     n = 1 + max([int(m.group(1)) for p in (device_dir(dev) / "snapshots").glob("cand-*.json")
                  if (m := re.match(r"cand-(\d+)\.json$", p.name))] or [0])
     label = f"cand-{n}"
@@ -428,6 +436,21 @@ def evaluate(job: str) -> dict:
                      or snap_facts.get("identity", {}).get("ro.build.fingerprint"),
                      "at": now()}
     _set(job, candidate=label, builds=builds)
+    if not st.get("baseline"):
+        from .nobaseline import summarise
+        s = summarise(d, jload(Path(snap["snapshot"]))["facts"])
+        jdump(s, device_dir(dev) / "diffs" / f"{base}--{label}.suspects.json")
+        _step(job, "triage", f"no-baseline evaluate on {label}: {s['suspects']} suspects")
+        return {"candidate": label, "verdict": "NO-BASELINE", "suspects": s["suspects"],
+                "suspect_list": [f"{f['fact']}: {f.get('item', '')} ({f['why']})"
+                                 for f in s["findings"][:MAX_REGRESSIONS_SHOWN]],
+                "truncated": max(0, s["suspects"] - MAX_REGRESSIONS_SHOWN),
+                "unknown_facts": s["unknown_facts"],
+                "suspects_file": _rel(device_dir(dev) / "diffs" / f"{base}--{label}.suspects.json"),
+                "coverage": coverage_status(job, label),
+                "caveat": s["caveat"],
+                "next": "investigate suspects (they are leads, not regressions); guided_next for "
+                        "what only a person can check"}
     regs = [f for f in d["findings"] if f["severity"] == "regression"]
     # Attach the outcome to the flash decision that produced this candidate.
     used = [x for x in jobs.decisions(job) if x["action"] == "flash" and x.get("consumed")
@@ -454,9 +477,7 @@ def evaluate(job: str) -> dict:
 
 def _labels(job: str, label: str | None) -> tuple[str, str, str]:
     st = _st(job)
-    base = st.get("baseline")
-    if not base:
-        raise RLError("no baseline; capture_baseline on stock first")
+    base = _base(st)
     return st["device"], base, label or st.get("candidate") or base
 
 
@@ -465,23 +486,40 @@ def _facts(dev: str, label: str) -> dict:
     return (jload(p).get("facts") or {}) if p.exists() else {}
 
 
+def _plan_facts(dev: str, base: str, lab: str | None) -> dict:
+    """Facts that say which hardware exists, for the guided plan. With a stock snapshot: stock.
+    Without one: what the firmware declares plus what the candidate shows (best effort)."""
+    from .nobaseline import STATIC
+    stock = _facts(dev, base)
+    if base != STATIC:
+        return stock
+    cand = _facts(dev, lab) if lab and lab != base else {}
+    return {**cand, **{k: v for k, v in stock.items() if v}}
+
+
 def coverage_ctx(job: str, label: str | None = None) -> dict:
     """Everything coverage.status needs for one candidate, from files on disk."""
     from . import guided
     st = _st(job)
-    dev, base = st["device"], st.get("baseline")
+    dev = st["device"]
+    base = _base(st)
     lab = label or st.get("candidate") or base
     stock, cand = _facts(dev, base), _facts(dev, lab)
     d = jload(device_dir(dev) / "diffs" / f"{base}--{lab}.json", default={}) if lab != base else {}
     return {"findings": d.get("findings", []), "stock": stock, "cand": cand,
-            "plan": {t["id"] for t in guided.plan(stock)},
+            "plan": {t["id"] for t in guided.plan(_plan_facts(dev, base, lab))},
             "gstock": guided.results(dev, base), "gcand": guided.results(dev, lab),
             "pre": st.get("preflight") or {}}
 
 
 def coverage_status(job: str, label: str | None = None) -> dict:
     from . import coverage
-    return coverage.summary(coverage.status(coverage_ctx(job, label)))
+    s = coverage.summary(coverage.status(coverage_ctx(job, label)))
+    if not _st(job).get("baseline"):
+        s["guarantee"] = "not available"
+        s["baseline"] = ("static (dossier): 'regressed' means differs from what the stock firmware "
+                         "declares, a suspect, not proven. Capture the stock baseline for a verdict.")
+    return s
 
 
 def guided_next(job: str, label: str | None = None) -> dict:
@@ -489,7 +527,7 @@ def guided_next(job: str, label: str | None = None) -> dict:
     On a candidate, only tests that can still prove an unproven requirement are asked."""
     from . import coverage, guided
     dev, base, lab = _labels(job, label)
-    stock = _facts(dev, base)
+    stock = _plan_facts(dev, base, lab)
     if lab == base:
         r = guided.next_test(dev, lab, stock, None, None)
     else:
@@ -582,18 +620,24 @@ def investigate(job: str, fact: str, max_lines: int = 120) -> dict:
     """Evidence bundle for one regression: logs, raw stock-vs-candidate, reference hits."""
     from .logs import collect
     st = _st(job)
-    dev, base, cand = st["device"], st.get("baseline"), st.get("candidate")
-    if not (base and cand):
-        raise RLError("need a baseline and a candidate (evaluate first)")
+    dev, cand = st["device"], st.get("candidate")
+    base = st.get("baseline")
+    if not cand:
+        raise RLError("no candidate yet: evaluate first", kind="input", repair="run evaluate")
     raw_key = FACT_RAW.get(fact, fact)
     bundle: dict = {"fact": fact, "raw_key": raw_key}
 
     def raw_dir(label):
         return Path(jload(device_dir(dev) / "snapshots" / f"{label}.json")["raw_dir"])
 
-    a = (raw_dir(base) / f"{raw_key}.txt")
     b = (raw_dir(cand) / f"{raw_key}.txt")
-    if a.exists() and b.exists():
+    a = (raw_dir(base) / f"{raw_key}.txt") if base else None
+    if not base and b.exists():
+        lines = b.read_text(errors="replace").splitlines()
+        bundle["candidate_raw"] = lines[:max_lines // 2]
+        bundle["candidate_raw_truncated"] = max(0, len(lines) - max_lines // 2)
+        bundle["baseline_note"] = "no stock snapshot: candidate output only"
+    elif a and a.exists() and b.exists():
         diff = list(difflib.unified_diff(a.read_text(errors="replace").splitlines(),
                                          b.read_text(errors="replace").splitlines(),
                                          "stock", "candidate", lineterm="", n=1))
@@ -741,6 +785,12 @@ def finish(job: str) -> dict:
     cands = [{"feature": f, "choice": c, "decisions": ids} for (f, c), ids in groups.items()]
     st = _st(job)
     cov = None
+    if not st.get("baseline") and st.get("candidate"):
+        cov = coverage_status(job)
+        _step(job, "done", "finished without a stock baseline (no verdict)")
+        return {"report": _rel(r["report"]), "rule_candidates": cands, "coverage": cov,
+                "verdict": "NO-BASELINE",
+                "next": "capture the stock baseline and evaluate again for a verdict"}
     if st.get("baseline") and st.get("candidate"):
         cov = coverage_status(job)
         gave_up = {d.get("feature") for d in decs if d["action"] == "give-up"}

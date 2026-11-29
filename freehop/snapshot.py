@@ -147,6 +147,31 @@ def resource_script(overlay_keys: dict) -> str:
     return "; ".join(lines)
 
 
+_UNIT = {"dip": "dp", "dp": "dp", "sp": "sp", "px": "px", "pt": "pt", "in": "in", "mm": "mm"}
+
+
+def norm_value(v: str) -> str:
+    """One spelling per value, whether it came from `cmd overlay lookup` (32.0dip) or from
+    aapt2 on the stock APK (32.000000dp, "quoted"), so static and runtime values compare."""
+    v = v.strip()
+    if len(v) >= 2 and v[0] == v[-1] == '"':
+        v = v[1:-1]
+    m = re.fullmatch(r"(-?\d+(?:\.\d+)?)(dip|dp|sp|px|pt|in|mm)", v)
+    if m:
+        num = float(m.group(1))
+        return f"{num:g}{_UNIT[m.group(2)]}"
+    m = re.fullmatch(r"(-?\d+(?:\.\d+)?)%", v)
+    if m:
+        return f"{float(m.group(1)):g}%"
+    if re.fullmatch(r"-?\d+\.\d+|-?\d+", v):
+        return f"{float(v):g}"
+    if re.fullmatch(r"0x[0-9a-fA-F]+", v):
+        return str(int(v, 16))
+    if re.fullmatch(r"#[0-9a-fA-F]{6,8}", v):
+        return v.lower() if len(v) == 9 else "#ff" + v[1:].lower()
+    return v
+
+
 def parse_resources(text: str) -> dict | None:
     """Each lookup prints exactly one line after its @@marker. An empty line is a real value
     (an empty string, e.g. "no display cutout"); an error line means the resource is absent."""
@@ -160,7 +185,7 @@ def parse_resources(text: str) -> dict | None:
             continue
         v = line.strip()
         if not (v.startswith("Error") or "Exception" in v or "Unknown command" in v):
-            vals[cur] = v.split(" -> ")[-1]   # "ref -> resolved": compare the resolved value
+            vals[cur] = norm_value(v.split(" -> ")[-1])   # "ref -> resolved": the resolved value
         cur = None
     return vals or None
 

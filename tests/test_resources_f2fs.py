@@ -40,7 +40,7 @@ class ResourceFacts(unittest.TestCase):
 
     def test_parse_resolved_and_absent(self):
         g = parse_resources(GSI_OUT)
-        self.assertEqual(g["android:dimen/status_bar_height_portrait"], "24.0dip")
+        self.assertEqual(g["android:dimen/status_bar_height_portrait"], "24dp")
         self.assertNotIn("android:bool/config_samsungOnly", g)   # absent on GSI: unknown
         self.assertEqual(g["android:string/config_mainBuiltInDisplayCutout"], "")  # empty is a value
 
@@ -51,7 +51,7 @@ class ResourceFacts(unittest.TestCase):
         regs = [f for f in r["findings"] if f["fact"] == "resource_values" and f["severity"] == "regression"]
         items = sorted(f["item"] for f in regs)
         self.assertEqual(len(items), 2, items)
-        self.assertIn("android:dimen/status_bar_height_portrait: 32.0dip -> 24.0dip", items)
+        self.assertIn("android:dimen/status_bar_height_portrait: 32dp -> 24dp", items)
         self.assertIn("android:string/config_mainBuiltInDisplayCutout: M 0,0 H 80 V 80 Z -> ", items)
 
     def test_generated_fix_restores_stock_values(self):
@@ -67,7 +67,7 @@ class ResourceFacts(unittest.TestCase):
                 self.assertEqual(out["overlays"][0]["target"], "android")
                 base = t / "devices" / "dev1" / "package" / out["overlays"][0]["overlay"]
                 xml = (base / "res" / "values" / "stock.xml").read_text()
-                self.assertIn('<dimen name="status_bar_height_portrait">32.0dip</dimen>', xml)
+                self.assertIn('<dimen name="status_bar_height_portrait">32dp</dimen>', xml)
                 self.assertIn('<string name="config_mainBuiltInDisplayCutout">M 0,0 H 80 V 80 Z</string>', xml)
                 man = (base / "AndroidManifest.xml").read_text()
                 self.assertIn('android:targetPackage="android"', man)

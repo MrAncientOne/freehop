@@ -27,6 +27,22 @@ Build the dossier (next section) **before** the baseline. The snapshot resolves 
 
 **Done when** a stock snapshot exists and stock-vs-stock passes.
 
+## No stock baseline yet
+
+Without a stock snapshot, `evaluate` falls back to the stock **firmware** as the reference (`freehop/nobaseline.py`). That needs the dossier (intake with the stock firmware):
+- **Static comparison:** the HALs the vendor declares, the features stock declares, and the values the stock overlay APKs set, written as the pseudo-snapshot `stock-static`.
+- **Candidate-only checks:**
+  - SELinux not enforcing
+  - crashing processes, and vendor services stopped or restarting
+  - system-level crashes, and SELinux denials
+  - no network with internet
+  - a SIM not READY, GPU-only composition
+  - unknown facts
+
+Everything it reports is a **suspect** (inferred), never a regression, and the verdict is `NO-BASELINE`, never PASS. `coverage_status` says the guarantee is "not available". `investigate`, `guided_next` and `finish` still work: the guided plan uses what the firmware declares plus what the candidate shows. Capture the stock baseline later to turn suspects into a verdict.
+
+You can also work **without any verdict**, using `snapshot`, `investigate`, the logs and the guided steps by hand. Report what you observed, and don't present it as parity.
+
 ## guided tests on stock (optional, recommended)
 
 With stock still on the phone, run `guided_next <job>` (label: the baseline) until done. Each candidate failure is then compared with what stock really did. docs/testing.md has the layers.
