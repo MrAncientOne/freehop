@@ -54,6 +54,7 @@ No signing keys exist in this proof of concept. `work/keys/` holds only a throwa
 - `docs/package-format.md`: when writing `devices/<id>/package/` (files, props, overlays) or diff exceptions.
 - `docs/rules.md`: when a decision has repeated with the same inputs and outcome, to turn it into a rule.
 - `docs/mcp.md`: when using the MCP stage tools (which tool groups which steps, waiting, dev vs run mode).
+- `docs/install.md`: when setting up a machine or `doctor` reports missing tools (distros, WSL2 + usbipd, distrobox).
 
 ## Changing the tools
 

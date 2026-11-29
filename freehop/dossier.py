@@ -29,8 +29,12 @@ def extract(device_id: str, firmware: Path) -> dict:
     super_img = found.get("super")
     if super_img:
         raw = prepare_raw(super_img, imgs / "super-raw")
-        lpunpack = need_tool("lpunpack", "Install android-tools (provides lpunpack).")
-        run([lpunpack, str(raw), str(imgs)], check=True, timeout=3600)
+        lpunpack = real_tool("lpunpack")
+        if lpunpack:
+            run([lpunpack, str(raw), str(imgs)], check=True, timeout=3600)
+        else:  # not packaged on every distro: built-in reader
+            from .lp import unpack
+            unpack(raw, imgs)
         for p in imgs.glob("*.img"):
             name = re.sub(r"_[ab]$", "", p.stem)
             if name in PARTS:

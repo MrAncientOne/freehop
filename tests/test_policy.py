@@ -41,3 +41,35 @@ class CommandPolicy(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Wrappers(unittest.TestCase):
+    """The real guard/bin scripts: refuse writes, pass read-only calls through to the real tool."""
+
+    def run_wrapper(self, *args):
+        import os
+        import subprocess
+        root = Path(__file__).resolve().parent.parent
+        env = dict(os.environ, PATH=f"{root / 'guard' / 'bin'}:{root / 'tests' / 'fake_bin'}:"
+                   f"{os.environ['PATH']}", FAKE_STATE=str(self.state))
+        return subprocess.run(["fastboot", *args], env=env, capture_output=True, text=True)
+
+    def setUp(self):
+        import json
+        import tempfile
+        self.tmp = tempfile.TemporaryDirectory()
+        self.state = Path(self.tmp.name) / "s.json"
+        self.state.write_text(json.dumps({"serial": "S", "mode": "fastbootd", "product": "p"}))
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_refuses_flash(self):
+        r = self.run_wrapper("flash", "system", "x.img")
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("refused", r.stderr)
+
+    def test_passes_through_read_only(self):
+        r = self.run_wrapper("devices")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("S\tfastboot", r.stdout)

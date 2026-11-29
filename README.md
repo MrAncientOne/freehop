@@ -8,11 +8,11 @@ Run a GSI of your choice on your phone as close to stock as possible, keeping th
 
 ## Setup (once)
 
-1. Install the tools. On CachyOS/Arch:
+1. Install the tools for your system: Linux (any distro), Windows 11 via WSL2, or a distrobox to keep a main machine clean. See `docs/install.md`. On CachyOS/Arch:
    ```
-   sudo pacman -S android-tools e2fsprogs erofs-utils lz4 xz openssl git python
+   sudo pacman -S --needed android-tools e2fsprogs erofs-utils lz4 xz openssl git python
    ```
-   `aapt2`, `zipalign` and `apksigner` (Android SDK build-tools) are needed only for overlay builds. Odin or Heimdall is yours to run; the agent never runs it.
+   `./rl doctor` prints the right command for your distro. Odin or Heimdall is yours to run; the agent never runs it.
 2. Create the device allowlist. This file is yours, and the agent can't edit it:
    ```
    cp lab/devices.example.json lab/devices.json

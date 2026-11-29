@@ -50,12 +50,45 @@ TOOLS = {
     "debugfs": "required (e2fsprogs)", "e2fsck": "required (e2fsprogs)",
     "resize2fs": "required (e2fsprogs)", "dumpe2fs": "required (e2fsprogs)",
     "xz": "required", "openssl": "required", "git": "required",
-    "lpunpack": "firmware extraction of super.img (android-tools)",
+    "lpunpack": "optional: super.img extraction (a built-in reader is used without it)",
     "lz4": "Samsung firmware (lz4)",
     "fsck.erofs": "EROFS images (erofs-utils)",
     "aapt2": "overlay builds (SDK build-tools)", "zipalign": "overlay builds",
     "apksigner": "overlay builds",
 }
+
+
+INSTALL = {
+    "arch": "sudo pacman -S --needed android-tools e2fsprogs erofs-utils lz4 xz openssl git python",
+    "debian": "sudo apt install adb fastboot e2fsprogs erofs-utils lz4 xz-utils openssl git python3 python3-venv",
+    "fedora": "sudo dnf install android-tools e2fsprogs erofs-utils lz4 xz openssl git python3",
+    "suse": "sudo zypper install android-tools android-tools-partition e2fsprogs erofs-utils lz4 xz openssl git python3",
+}
+
+
+def platform_info() -> dict:
+    info = {"os": "unknown", "family": None, "wsl": False}
+    try:
+        osr = {}
+        for line in open("/etc/os-release"):
+            if "=" in line:
+                k, v = line.rstrip("\n").split("=", 1)
+                osr[k] = v.strip('"')
+        info["os"] = osr.get("PRETTY_NAME", osr.get("ID", "unknown"))
+        ids = f"{osr.get('ID', '')} {osr.get('ID_LIKE', '')}"
+        for fam, keys in (("arch", ("arch",)), ("debian", ("debian", "ubuntu")),
+                          ("fedora", ("fedora", "rhel")), ("suse", ("suse", "opensuse"))):
+            if any(k in ids.split() or ids.startswith(k) for k in keys):
+                info["family"] = fam
+                break
+    except OSError:
+        pass
+    try:
+        info["wsl"] = "microsoft" in open("/proc/version").read().lower()
+    except OSError:
+        pass
+    info["install"] = INSTALL.get(info["family"] or "", "see docs/install.md")
+    return info
 
 
 def doctor() -> dict:
@@ -74,8 +107,14 @@ def doctor() -> dict:
                 devices.append({"device": d.get("id"), "error": str(e)})
     pending = [p.parent.name for p in JOBS.glob("*/HUMAN.md")]
     problems = []
+    plat = platform_info()
     if missing_required:
-        problems.append(f"missing required tools: {', '.join(missing_required)}")
+        problems.append(f"missing required tools: {', '.join(missing_required)}. "
+                        f"Install: {plat['install']}")
+    if plat["wsl"] and lab.exists() and devices and all(
+            d.get("adb") == "absent" and not d.get("fastboot") for d in devices):
+        problems.append("WSL: no phone visible. Attach it from Windows with usbipd "
+                        "(docs/install.md, WSL2), and re-attach after it changes mode.")
     if not guard_active:
         problems.append("guard wrappers not on PATH: run `source env.sh`")
     if not lab.exists():
@@ -83,7 +122,7 @@ def doctor() -> dict:
     if pending:
         problems.append(f"human steps pending in jobs: {', '.join(pending)}")
     return {"ok": not problems, "problems": problems, "tools": tools, "devices": devices,
-            "repo": str(ROOT)}
+            "platform": plat, "repo": str(ROOT)}
 
 
 def report(job: str) -> dict:

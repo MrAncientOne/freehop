@@ -77,7 +77,9 @@ def emit(obj) -> None:
 def real_tool(name: str) -> str | None:
     """Find a binary on PATH, skipping the guard wrappers."""
     guard = str(GUARD_BIN.resolve())
-    for d in os.environ.get("PATH", "").split(os.pathsep):
+    # Debian/Ubuntu keep e2fsprogs in /usr/sbin, which is not on a normal user's PATH.
+    dirs = os.environ.get("PATH", "").split(os.pathsep) + ["/usr/sbin", "/sbin"]
+    for d in dirs:
         if not d or str(Path(d).resolve()) == guard:
             continue
         cand = Path(d) / name

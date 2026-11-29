@@ -1,0 +1,7 @@
+# Let the adb/fastboot user access Android phones without root (test-lab rule).
+# Install: sudo cp tools/udev/51-freehop-android.rules /etc/udev/rules.d/ && sudo udevadm control --reload && sudo udevadm trigger
+# Samsung (Android, recovery, fastbootd)
+SUBSYSTEM=="usb", ATTR{idVendor}=="04e8", MODE="0666", TAG+="uaccess"
+# Google vendor id: used by many devices in fastboot/fastbootd
+SUBSYSTEM=="usb", ATTR{idVendor}=="18d1", MODE="0666", TAG+="uaccess"
+# Add your phone's vendor id (lsusb) below if it is neither of these.

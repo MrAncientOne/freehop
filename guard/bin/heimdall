@@ -1,1 +1,6 @@
-../wrapper.py
+#!/usr/bin/env python3
+# freehop guard wrapper for 'heimdall' (a real file, not a symlink, so it survives any checkout)
+import os, sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), ".."))
+import wrapper
+wrapper.main("heimdall")
