@@ -80,6 +80,19 @@ def main(argv: list[str] | None = None) -> int:
     s = sub.add_parser("reboot"); s.add_argument("device"); s.add_argument("target")
     s = sub.add_parser("wait-boot"); s.add_argument("device"); s.add_argument("--timeout", type=int, default=600)
 
+    # pipeline stages (same functions the MCP server exposes)
+    s = sub.add_parser("status", help="stage view: health, jobs, exact job state and next step")
+    s.add_argument("job", nargs="?")
+    s = sub.add_parser("prepare", help="stage: apply rules + inject the package"); s.add_argument("job")
+    s = sub.add_parser("deploy", help="stage: fastbootd, flash, wipe?, reboot, wait-boot, logs on "
+                       "failure. Blocks until done: run it as a background command")
+    s.add_argument("job"); s.add_argument("--flash-decision", required=True)
+    s.add_argument("--wipe-decision"); s.add_argument("--boot-timeout", type=int, default=900)
+    s = sub.add_parser("evaluate", help="stage: snapshot candidate + diff vs baseline; exit 4 on FAIL")
+    s.add_argument("job")
+    s = sub.add_parser("investigate", help="stage: evidence bundle for one regressed fact")
+    s.add_argument("job"); s.add_argument("fact")
+
     s = sub.add_parser("refs", help="clone reference sources into refs/")
     s.add_argument("names", nargs="*")
     s = sub.add_parser("report", help="write jobs/<job>/REPORT.md"); s.add_argument("job")
@@ -181,6 +194,21 @@ def _dispatch(a) -> int:
         from .flash import wait_boot
         r = wait_boot(a.device, a.timeout); emit(r)
         return EXIT_OK if r["result"] == "booted" else EXIT_VERDICT_FAIL
+    if a.cmd in ("status", "prepare", "deploy", "evaluate", "investigate"):
+        from . import stages
+        if a.cmd == "status":
+            emit(stages.status(a.job)); return EXIT_OK
+        if a.cmd == "prepare":
+            emit(stages.prepare(a.job)); return EXIT_OK
+        if a.cmd == "deploy":
+            r = stages.run_deploy_blocking(a.job, a.flash_decision, a.wipe_decision, a.boot_timeout)
+            emit(r)
+            return EXIT_OK if r.get("state") == "done" and \
+                (r.get("result") or {}).get("boot", {}).get("result") == "booted" else EXIT_VERDICT_FAIL
+        if a.cmd == "evaluate":
+            r = stages.evaluate(a.job); emit(r)
+            return EXIT_OK if r["verdict"] == "PASS" else EXIT_VERDICT_FAIL
+        emit(stages.investigate(a.job, a.fact)); return EXIT_OK
     if a.cmd == "refs":
         from .misc import refs_fetch
         emit(refs_fetch(a.names)); return EXIT_OK

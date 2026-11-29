@@ -144,6 +144,27 @@ This diff is the oracle for everything after it, so it comes before any agent wo
 - New models start from the dossier and the agent loop. Lab phones are only needed for the popular models.
 - User-reported failures become agent tasks with the diff attached.
 
+## MCP server (built 2026-11-29; end goal for maintainers and consumers)
+
+The pipeline is exposed as an MCP server with a few coarse **stage tools** (`freehop/mcp_server.py` over `freehop/stages.py`; details in `docs/mcp.md`). The `./rl` CLI calls the same stage functions.
+
+- **Why:**
+  - Context shrinks: steps that need no judgement run inside a stage, and the agent gets a short summary with paths.
+  - The guardrails become a boundary in run mode: MCP tools only, no shell.
+  - The stages are the units the future deterministic orchestrator will call, so the transition swaps the caller, not the tools.
+- **Two profiles:**
+  - `consumer` (Pipeline 2): `status`, `intake`, `capture_baseline`, `prepare`, `decide`, `deploy`, `wait`, `evaluate`, `record_outcome`, `read_artifact`, `human`, `finish`
+  - `maintainer` (Pipeline 1): consumer tools plus `investigate`, `change`, `search_refs`, `refs_fetch`, `propose_rule`
+- **Long steps:** `deploy` runs in the background and returns at once. `wait` blocks until it finishes, and waiting costs no tokens. In Claude Code, `./rl deploy` can instead run as a background command that wakes the agent when it exits.
+- **State:** compaction keeps the high-level idea. The job files are the source of truth, and `status(job)` restores the exact state in a few lines after compaction, restarts or usage-limit stops.
+- **Modes:** dev mode (shell + MCP) while the tools meet real phones. Run mode (MCP only) for unattended runs.
+- **Next:**
+  - Exercise it on the A04e.
+  - Persist deploy workers across server restarts (today `wait` reports `lost`).
+  - Async-friendly `prepare` for long injections.
+  - A consumer-facing installer that drives the consumer profile.
+  - The catalog (rules, packages) published by maintainers and consumed by consumers.
+
 ## Decisions to confirm
 
 - **Base: TrebleDroid's tree (recommended) vs plain AOSP + our own patches.** TrebleDroid already has the quirk mechanisms (§0), but we'd track its forks.

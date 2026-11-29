@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "freehop": {
+      "command": "./rl-mcp",
+      "args": ["--profile", "maintainer"]
+    }
+  }
+}

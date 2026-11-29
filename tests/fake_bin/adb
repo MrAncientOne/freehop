@@ -10,6 +10,10 @@ if a[:1] == ["devices"]:
     sys.exit(0)
 if a[:2] == ["-s", st["serial"]]:
     a = a[2:]
+if a[:1] == ["reboot"]:
+    st["mode"] = "fastbootd" if a[1:2] == ["fastboot"] else "android"
+    json.dump(st, open(os.environ["FAKE_STATE"], "w"))
+    sys.exit(0)
 if a[:1] == ["shell"]:
     cmd = a[1] if len(a) > 1 else ""
     for key, out in st["shell"].items():

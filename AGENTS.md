@@ -4,9 +4,9 @@ You are the **orchestrator** of a proof of concept: make a GSI chosen by the hum
 
 ## Every session
 
-1. `source env.sh` (fish: `source env.fish`), then `./rl doctor`. Done when it reports `"ok": true`, or you have shown the human each problem it lists.
-2. `./rl job list`. If a job has `human_pending`, show the human `jobs/<job>/HUMAN.md` and stop until they run `./rl human-done`. If there is no job, ask the human which GSI image to use. **The human always chooses the image.** Then create the job (`./rl job new`).
-3. Open `docs/workflow.md` and continue from the job's `step` (`./rl job status <job>`). Done when the job reaches `done` with `jobs/<job>/REPORT.md` written, or a human step is pending.
+1. If the freehop MCP tools are available, call `status` (with the job name once you know it). Otherwise `source env.sh` (fish: `source env.fish`) and `./rl status`. Done when it reports `"ok": true`, or you have shown the human each problem it lists. After any compaction or restart, `status` is how you re-orient: precise facts come from it, not from memory.
+2. If a job has a pending human step, show the human `jobs/<job>/HUMAN.md` and stop until they run `./rl human-done`. If there is no job, ask the human which GSI image to use. **The human always chooses the image.** Then create the job (`intake`, or `./rl job new`).
+3. Open `docs/workflow.md` and continue from the job's `step`. Done when the job reaches `done` with `jobs/<job>/REPORT.md` written, or a human step is pending.
 
 ## Evidence
 
@@ -14,7 +14,7 @@ Every statement you act on rests on **evidence**: an artifact you can name by pa
 
 - Property names, overlay keys, HAL names, package names and file paths are **copied** from evidence. If you can't find one with `grep -rn` in `refs/`, the dossier or the device, it is **unverified**. Say so, and keep it out of packages and rules until a test confirms it.
 - Ranking when sources disagree: what the device and its firmware show > `refs/` source > `research/gsi-quirk-catalog.md` citations > primary web docs. Recollection alone never counts.
-- The **verdict** comes from `./rl diff` (exit 0 PASS, 4 FAIL) and `./rl wait-boot`. Report a feature as working only when a verdict says so.
+- The **verdict** comes from `evaluate` / `./rl diff` (PASS, or FAIL = exit 4) and `wait` / `./rl wait-boot`. Report a feature as working only when a verdict says so.
 - `research/gsi-quirk-catalog.md` is large: `grep` it for the quirk you're on instead of reading it whole.
 
 ## Decisions
@@ -53,6 +53,7 @@ No signing keys exist in this proof of concept. `work/keys/` holds only a throwa
 - `docs/triage.md`: when a boot fails or the diff shows a regression.
 - `docs/package-format.md`: when writing `devices/<id>/package/` (files, props, overlays) or diff exceptions.
 - `docs/rules.md`: when a decision has repeated with the same inputs and outcome, to turn it into a rule.
+- `docs/mcp.md`: when using the MCP stage tools (which tool groups which steps, waiting, dev vs run mode).
 
 ## Changing the tools
 

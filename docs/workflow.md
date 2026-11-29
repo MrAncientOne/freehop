@@ -1,5 +1,7 @@
 # Workflow: the proof-of-concept loop
 
+With the MCP server, each step below maps to one stage tool (docs/mcp.md): baseline → `capture_baseline`; dossier/image → `intake`; package/inject → `change` + `prepare`; flash/boot → `decide` + `deploy` + `wait`; snapshot/diff → `evaluate`; triage → `investigate`; report → `finish`. The **done when** criteria are the same either way.
+
 Each section is one job `step`. When a step's **done when** holds, run `./rl job step <job> <next> --note "<what happened, with artifact paths>"`. A human step can interrupt anything: `./rl human` exits 3, and you stop.
 
 ## setup

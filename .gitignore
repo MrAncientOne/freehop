@@ -10,3 +10,4 @@ devices/*/package/build/
 *.tar.md5
 __pycache__/
 *.pyc
+.venv/
