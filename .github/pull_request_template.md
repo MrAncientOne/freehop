@@ -19,3 +19,4 @@
 - [ ] fixtures scrubbed (no IMEI, serial, MAC, phone number, email, location)
 - [ ] `python3 -m unittest discover -s tests -t .` passes
 - [ ] `./rl coverage report` shows no requirement lost
+- [ ] **verified on real hardware with real builds by a person** (`coverage/verified/<id>.json`, the "Verified on real hardware" section below)

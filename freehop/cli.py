@@ -126,6 +126,13 @@ def main(argv: list[str] | None = None) -> int:
     x = cs.add_parser("propose", help="new requirement from a JSON file (docs/coverage.md)")
     x.add_argument("file"); x.add_argument("--device", help="scrub this device's serial from fixtures")
     x = cs.add_parser("accept"); x.add_argument("id")
+    x = cs.add_parser("verify", help="HUMAN ONLY: confirm on real hardware with real builds")
+    x.add_argument("id"); x.add_argument("--job", required=True)
+    x.add_argument("--broken", required=True, help="candidate label of the build showing the problem")
+    x.add_argument("--fixed", help="candidate label of the build with the fix")
+    x.add_argument("--no-fix", action="store_true", help="detector only, no fix yet")
+    x = cs.add_parser("pr", help="open the pull request (only after a human verification)")
+    x.add_argument("id"); x.add_argument("--base", default="main"); x.add_argument("--dry-run", action="store_true")
     t = sub.add_parser("tools", help="fetch verified external tools into tools/vendor/")
     ts = t.add_subparsers(dest="tcmd", required=True)
     ts.add_parser("list")
@@ -292,6 +299,12 @@ def _dispatch(a) -> int:
             emit(coverage.report())
         elif a.ccmd == "accept":
             emit(coverage.accept(a.id))
+        elif a.ccmd == "verify":
+            from . import verify
+            emit(verify.verify(a.id, a.job, a.broken, a.fixed, a.no_fix))
+        elif a.ccmd == "pr":
+            from . import verify
+            emit(verify.pr(a.id, a.base, a.dry_run))
         else:
             import json as _j
             spec = _j.loads(Path(a.file).read_text())

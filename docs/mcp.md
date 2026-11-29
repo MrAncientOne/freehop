@@ -31,6 +31,7 @@ Start it with `./rl-mcp --profile maintainer|consumer` (stdio). Claude Code pick
 | `change(job, feature, edit, ..., scope, why_not_general?)` | | ✓ | package-change decision + one validated package edit; `scope` generic / family / device (last resort, needs `why_not_general`) |
 | `stock_value_overlays(device)` | | ✓ | generic fix: static RROs restoring the stock values of regressed resources |
 | `propose_coverage(requirement, fixtures, new_sources?)` | | ✓ | grow the map: requirement file + scrubbed fixtures + PR body (docs/coverage.md) |
+| `coverage_pr(requirement_id)` | | ✓ | open the PR, only after a human verified it on real hardware (`./rl coverage verify`, human only) and nothing changed since |
 | `search_refs(query)` | | ✓ | path:line hits in refs/ and research/ |
 | `refs_fetch()` | | ✓ | clone or update reference sources |
 | `tools_fetch(names?)` | | ✓ | verified external tools into tools/vendor/ (docs/install.md) |

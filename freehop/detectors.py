@@ -53,6 +53,11 @@ def _salt() -> bytes:
     return p.read_bytes()
 
 
+def _hash_id(value: str) -> str:
+    """Salted hash of any identifier (a serial): ties records to one phone without naming it."""
+    return hashlib.sha256(_salt() + value.encode()).hexdigest()[:16]
+
+
 def _hash(value: str) -> str | None:
     v = value.strip().lower()
     if not re.fullmatch(r"([0-9a-f]{2}:){5}[0-9a-f]{2}", v) or v in ("00:00:00:00:00:00", "02:00:00:00:00:00"):

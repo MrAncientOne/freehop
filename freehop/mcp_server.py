@@ -218,6 +218,14 @@ def build(profile: str) -> MCPServer:
             return await _call(coverage.propose, requirement, texts, new_sources, serials)
 
         @srv.tool()
+        async def coverage_pr(requirement_id: str, base: str = "main") -> dict[str, Any]:
+            """Open the pull request for a coverage change. Refused unless a PERSON verified it on
+            real hardware with real builds (`./rl coverage verify`, human only) and nothing changed
+            since. Never ask the human to skip verification; there is no way around it."""
+            from . import verify
+            return await _call(verify.pr, requirement_id, base)
+
+        @srv.tool()
         async def search_refs(query: str, max_hits: int = 20) -> dict[str, Any]:
             """Case-insensitive fixed-string search in refs/ and research/; returns path:line hits."""
             return await _call(stages.search_refs, query, max_hits)

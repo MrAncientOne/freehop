@@ -384,6 +384,15 @@ def run_deploy_blocking(job: str, flash_decision: str, wipe_decision: str | None
 
 # ---- evaluate ---------------------------------------------------------------------
 
+def _sha256(p: Path) -> str:
+    import hashlib
+    h = hashlib.sha256()
+    with p.open("rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
 def evaluate(job: str) -> dict:
     from .diff import run_diff
     from .snapshot import capture
@@ -396,7 +405,15 @@ def evaluate(job: str) -> dict:
     label = f"cand-{n}"
     snap = capture(dev, label)
     d = run_diff(dev, base, label)
-    _set(job, candidate=label)
+    builds = dict(_st(job).get("builds") or {})
+    img = st.get("prepared_image")
+    builds[label] = {"prepared_image": _rel(img) if img else None,
+                     "sha256": _sha256(Path(img)) if img and Path(img).is_file() else None,
+                     "fingerprint": (snap_facts := jload(Path(snap["snapshot"])).get("facts", {}))
+                     .get("identity", {}).get("ro.system.build.fingerprint")
+                     or snap_facts.get("identity", {}).get("ro.build.fingerprint"),
+                     "at": now()}
+    _set(job, candidate=label, builds=builds)
     regs = [f for f in d["findings"] if f["severity"] == "regression"]
     # Attach the outcome to the flash decision that produced this candidate.
     used = [x for x in jobs.decisions(job) if x["action"] == "flash" and x.get("consumed")

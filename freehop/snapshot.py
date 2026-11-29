@@ -195,6 +195,7 @@ def capture(device_id: str, label: str, active: bool = True) -> dict:
         raw_dir.mkdir(parents=True, exist_ok=True)
         (raw_dir / "probes.txt").write_text(json.dumps({"facts": pf, "notes": notes}, indent=1))
     doc = {"device": device_id, "label": label, "taken": now(), "raw_dir": str(raw_dir),
+           "via": "adb", "serial_hash": detectors._hash_id(serial),
            "exit_codes": exit_codes, "active": active, "probe_notes": notes, "facts": facts}
     out = device_dir(device_id) / "snapshots" / f"{label}.json"
     jdump(doc, out)

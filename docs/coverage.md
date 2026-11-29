@@ -43,6 +43,23 @@ Rung 1 of AGENTS.md, Generalise first. One pull request holds all of it:
 }
 ```
 
-5. **The pull request.** `propose` writes the body to `work/proposals/<id>.md`, with the symptom, platform facts, sources, proofs, fixtures and a checklist. Opening it is a human step unless the human says otherwise. Once it's reviewed and merged, `./rl coverage accept <id>` sets `"status": "accepted"`.
+5. **Commit on a branch** (`coverage/<id>`): the check, fixture, test and requirement file together. `propose` writes the PR body to `work/proposals/<id>.md`.
+6. **A person verifies it on real hardware.** This is human only: the guard refuses it for agents, it refuses inside an agent session, and it reads the answers from the terminal, never from stdin.
+
+   ```
+   ./rl coverage verify <id> --job <job> --broken <cand-N> --fixed <cand-M>
+   ```
+
+   The tool checks the evidence before asking anything:
+   - both labels are snapshots captured from the phone over adb, each with its build recorded (image sha256, fingerprint)
+   - on the broken build the requirement is **regressed**, so the new check catches the problem on real hardware
+   - on the fixed build it is **proven**, so the fix works
+   - the two are different builds
+
+   For a detector added before any fix exists, use `--no-fix`. Then the person confirms that they saw it on the phone, types the requirement id, their name and what they checked. The record goes to `coverage/verified/<id>.json`. Commit it.
+7. **Then the AI may open the pull request:** `./rl coverage pr <id>` (MCP `coverage_pr`). It refuses unless the verification exists and is committed, and nothing it vouches for has changed since: the requirement, its fixtures, and `freehop/` and `tests/` at HEAD. Any later change needs a new verification. The body adds a "Verified on real hardware" section: who, when, what they checked, and both builds. Direct `gh pr create` is refused by the guard, so this is the only way an agent opens one.
+8. **After review and merge,** `./rl coverage accept <id>` sets `"status": "accepted"`. It also refuses without the verification record.
+
+What this guards against: an AI attesting its own work, a check that never ran on a phone, a fix proven only on fixtures, and changes slipped in after the human looked. What it doesn't: someone who controls the machine forging a record on purpose. Review is still the last check.
 
 To extend an existing requirement (a new proof set, an indicator, a better lead), edit its file directly in the same kind of pull request. `propose` refuses an id that already exists.

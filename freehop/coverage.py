@@ -259,8 +259,9 @@ def propose(req: dict, fixtures: dict[str, str], new_sources: dict[str, str] | N
     pr.parent.mkdir(parents=True, exist_ok=True)
     pr.write_text(pr_body(doc, sources))
     return {"requirement": str(p.relative_to(ROOT)), "fixtures": found["fixtures"], "pr_body": str(pr),
-            "next": "run the tests, commit requirement + detector + test + fixtures together, then "
-                    "open the pull request with pr_body (a human step unless told otherwise)"}
+            "next": "run the tests and commit requirement + detector + test + fixtures on a branch; a "
+                    "person then verifies on real hardware (./rl coverage verify, human only); only "
+                    "after that, ./rl coverage pr"}
 
 
 def pr_body(doc: dict, sources: dict) -> str:
@@ -279,11 +280,15 @@ def pr_body(doc: dict, sources: dict) -> str:
              "- [ ] keyed on shared facts (SoC, HAL, vendor API), not a model (AGENTS.md, Generalise first)",
              "- [ ] fixtures scrubbed (no IMEI, serial, MAC, phone number, email, location)",
              "- [ ] `python3 -m unittest discover -s tests -t .` passes",
-             "- [ ] `./rl coverage report` shows no requirement lost"]
+             "- [ ] `./rl coverage report` shows no requirement lost",
+             "- [ ] a person verified it on real hardware with real builds (`./rl coverage verify`)"]
     return "\n".join(lines) + "\n"
 
 
 def accept(rid: str) -> dict:
+    """After the pull request is reviewed: requires the human verification record."""
+    if not (COV / "verified" / f"{rid}.json").exists():
+        raise RLError(f"{rid} has no human verification (coverage/verified/{rid}.json)", 2)
     p = COV / "requirements" / f"{rid}.json"
     d = json.loads(p.read_text())
     d["status"] = "accepted"

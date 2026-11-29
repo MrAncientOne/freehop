@@ -26,7 +26,16 @@ ADB_OPTS_WITH_ARG = {"-s", "-t", "-H", "-P", "-L"}
 HUMAN_ONLY_TOOLS = {"heimdall", "odin4", "odin", "mtkclient", "mtk", "edl", "spflashtool"}
 
 # Files an agent must not edit: the allowlist and the guardrails themselves.
-PROTECTED_PATHS = re.compile(r"(^|/)(lab/devices\.json|guard/|\.claude/settings(\.local)?\.json)")
+PROTECTED_PATHS = re.compile(r"(^|/)(lab/devices\.json|guard/|\.claude/settings(\.local)?\.json|"
+                             r"coverage/verified/)")
+# Human-only actions in the coverage flow: a person verifies on real hardware; pull requests
+# are opened only through `./rl coverage pr`, which checks that verification.
+HUMAN_ONLY_COMMANDS = [
+    (re.compile(r"\brl\b[^\n;&|]*\bcoverage\s+verify\b"),
+     "coverage verify is a human step: a person checks it on real hardware with a real build"),
+    (re.compile(r"\bgh\s+pr\s+(create|merge|ready)\b|\bgh\s+api\b[^\n]*\bpulls\b|\bhub\s+pull-request\b"),
+     "pull requests go through ./rl coverage pr, which requires a human verification first"),
+]
 
 
 def fastboot_verdict(args: list[str]) -> tuple[bool, str]:
@@ -92,6 +101,9 @@ def command_verdict(command: str) -> tuple[bool, str]:
     """Check a shell command line (Claude Code Bash tool input)."""
     if BLOCK_DEV_WRITE.search(command):
         return False, "raw block-device writes are a human step"
+    for pat, why in HUMAN_ONLY_COMMANDS:
+        if pat.search(command):
+            return False, why
     if re.search(r"\badb\b.*\bshell\b", command, re.S) and ADB_SHELL_DESTRUCTIVE.search(command):
         return False, ("formatting, wiping or partitioning over adb shell is a human step "
                        "(or ./rl wipe with a decision)")
