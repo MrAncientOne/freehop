@@ -1,0 +1,22 @@
+{
+  "id": "sensors",
+  "requirement": "Accelerometer, gyroscope, proximity, light",
+  "level": "MUST",
+  "sources": [
+    "LOS"
+  ],
+  "proofs": [
+    [
+      "SNS-01",
+      "SNS-02",
+      "SNS-03",
+      "DSP-03"
+    ]
+  ],
+  "indicators": [
+    "sensor_types"
+  ],
+  "on_fail": "Sensors: Samsung sensor hack-message, proximity NaN (catalog \u00a71g).",
+  "status": "accepted",
+  "found": null
+}

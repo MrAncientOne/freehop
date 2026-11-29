@@ -1,0 +1,17 @@
+{
+  "id": "bt-tether",
+  "requirement": "Bluetooth tethering",
+  "level": "SHOULD",
+  "sources": [
+    "LOS"
+  ],
+  "proofs": [
+    [
+      "NET-07"
+    ]
+  ],
+  "indicators": [],
+  "on_fail": "Bluetooth tethering overlay.",
+  "status": "accepted",
+  "found": null
+}

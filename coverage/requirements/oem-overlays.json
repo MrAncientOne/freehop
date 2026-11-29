@@ -1,0 +1,18 @@
+{
+  "id": "oem-overlays",
+  "requirement": "OEM overlay values carried over",
+  "level": "MUST",
+  "sources": [
+    "A04E-SESSION",
+    "CATALOG"
+  ],
+  "proofs": [
+    [
+      "resource_values"
+    ]
+  ],
+  "indicators": [],
+  "on_fail": "OEM overlay values: stock_value_overlays.",
+  "status": "accepted",
+  "found": null
+}

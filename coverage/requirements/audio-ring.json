@@ -1,0 +1,17 @@
+{
+  "id": "audio-ring",
+  "requirement": "Ringtone and notification sound",
+  "level": "MUST",
+  "sources": [
+    "LOS"
+  ],
+  "proofs": [
+    [
+      "AUD-08"
+    ]
+  ],
+  "indicators": [],
+  "on_fail": "No ringtone: audio and notification channels; check SystemUI crashes.",
+  "status": "accepted",
+  "found": null
+}

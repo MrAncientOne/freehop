@@ -183,8 +183,10 @@ class Guided(unittest.TestCase):
         self.assertEqual(done["TEL-01"]["result"], "pass")
         self.assertEqual(done["TEL-10"]["result"], "pass")
         self.assertEqual(done["NET-01"]["result"], "fail")      # WIFI validated on stock, not here
-        self.assertEqual(r["next"]["id"], "AUD-01")
-        self.assertEqual(set(r["next"]), {"id", "area", "title", "steps", "passes"})
+        nxt = r["next"]
+        self.assertEqual(nxt["session"], "call")              # first applicable session
+        self.assertEqual([t["id"] for t in nxt["tests"]], ["TEL-02", "AUD-02", "AUD-03", "SNS-01"])
+        self.assertEqual(set(nxt["tests"][0]), {"id", "title", "steps", "passes"})
 
     def test_fail_needs_a_note_and_compare(self):
         with self.assertRaises(common.RLError):
@@ -205,6 +207,39 @@ class Guided(unittest.TestCase):
         self.assertEqual(guided.parse_batterystats(t),
                          {"screen_off_s": 3600, "awake_share": 0.05, "discharge_screen_off_mah": 42})
         self.assertIsNone(guided.parse_batterystats("")["awake_share"])
+
+
+class Sessions(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.p = mock.patch.object(common, "DEVICES", Path(self.tmp.name) / "devices")
+        self.p.start()
+
+    def tearDown(self):
+        self.p.stop()
+        self.tmp.cleanup()
+
+    def test_every_test_in_exactly_one_session(self):
+        seen = [i for _, ids in guided.SESSIONS.values() for i in ids]
+        self.assertEqual(sorted(seen), sorted(guided.BY_ID))
+        for tid, pre in guided.REQUIRES.items():
+            self.assertIn(tid, guided.BY_ID)
+            for x in pre:
+                self.assertIn(x, guided.BY_ID)
+                self.assertNotIn(tid, guided.REQUIRES.get(x, []), "cycle")
+
+    def test_failed_prerequisite_blocks_dependents(self):
+        guided.record("dev", "c", "TEL-02", "fail", "call never connected")
+        guided.next_test("dev", "c", STOCK, dict(STOCK), "stock")
+        r = guided.results("dev", "c")
+        for dep in ("AUD-02", "AUD-03", "SNS-01"):
+            self.assertEqual(r[dep]["result"], "blocked")
+            self.assertIn("TEL-02", r[dep]["note"])
+
+    def test_needed_filters_to_unproven(self):
+        r = guided.next_test("dev", "c", STOCK, dict(STOCK), "stock", needed={"NET-09"})
+        self.assertEqual([t["id"] for t in r["next"]["tests"]], ["NET-09"])
+        self.assertEqual(r["pending"], 1)
 
 
 class Coverage(unittest.TestCase):

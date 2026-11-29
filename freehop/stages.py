@@ -151,6 +151,7 @@ def intake(job: str, device: str, firmware: str | None = None, image: str | None
         spl = spl_check(device, c["props"].get("ro.build.version.security_patch"))
         if spl:
             out["image"]["spl"] = spl
+            _set(job, preflight={"spl": spl})
         if c["type"] == "not-gsi":
             out["refused"] = "not a GSI; ask the human for another image"
     return out
@@ -383,14 +384,6 @@ def run_deploy_blocking(job: str, flash_decision: str, wipe_decision: str | None
 
 # ---- evaluate ---------------------------------------------------------------------
 
-def _guided_summary(job: str, dev: str, base: str, label: str) -> dict:
-    from . import guided
-    stock = _facts(dev, base)
-    r = guided.next_test(dev, label, stock, _facts(dev, label), base)
-    return {"pending": r["pending"], "total": r["total"],
-            "next": "guided_next (one test at a time) once the structural diff passes"}
-
-
 def evaluate(job: str) -> dict:
     from .diff import run_diff
     from .snapshot import capture
@@ -421,7 +414,7 @@ def evaluate(job: str) -> dict:
             "truncated": max(0, len(regs) - MAX_REGRESSIONS_SHOWN),
             "diff": _rel(d["written"]),
             "open_change_decisions": [x["id"] for x in pending_change],
-            "guided": _guided_summary(job, dev, base, label),
+            "coverage": coverage_status(job, label),
             "next": "record_outcome for each open change decision, then investigate"
             if pending_change else ("finish" if d["verdict"] == "PASS" else "investigate")}
 
@@ -441,23 +434,49 @@ def _facts(dev: str, label: str) -> dict:
     return (jload(p).get("facts") or {}) if p.exists() else {}
 
 
-def guided_next(job: str, label: str | None = None) -> dict:
-    """The next guided test for the current candidate (or stock, before any candidate)."""
+def coverage_ctx(job: str, label: str | None = None) -> dict:
+    """Everything coverage.status needs for one candidate, from files on disk."""
     from . import guided
+    st = _st(job)
+    dev, base = st["device"], st.get("baseline")
+    lab = label or st.get("candidate") or base
+    stock, cand = _facts(dev, base), _facts(dev, lab)
+    d = jload(device_dir(dev) / "diffs" / f"{base}--{lab}.json", default={}) if lab != base else {}
+    return {"findings": d.get("findings", []), "stock": stock, "cand": cand,
+            "plan": {t["id"] for t in guided.plan(stock)},
+            "gstock": guided.results(dev, base), "gcand": guided.results(dev, lab),
+            "pre": st.get("preflight") or {}}
+
+
+def coverage_status(job: str, label: str | None = None) -> dict:
+    from . import coverage
+    return coverage.summary(coverage.status(coverage_ctx(job, label)))
+
+
+def guided_next(job: str, label: str | None = None) -> dict:
+    """The next guided session for the current candidate (or stock, before any candidate).
+    On a candidate, only tests that can still prove an unproven requirement are asked."""
+    from . import coverage, guided
     dev, base, lab = _labels(job, label)
     stock = _facts(dev, base)
-    cand = _facts(dev, lab) if lab != base else None
-    r = guided.next_test(dev, lab, stock, cand, base if lab != base else None)
+    if lab == base:
+        r = guided.next_test(dev, lab, stock, None, None)
+    else:
+        needed = coverage.needed_guided(coverage.status(coverage_ctx(job, lab)))
+        r = guided.next_test(dev, lab, stock, _facts(dev, lab), base, needed)
+        if r["next"] is None:
+            r["coverage"] = coverage_status(job, lab)
     r["label"] = lab
-    if r["next"] is None:
-        r["done"] = guided.compare(dev, base, lab, stock) if lab != base else "stock tests recorded"
     return r
 
 
-def guided_record(job: str, test_id: str, result: str, note: str = "", label: str | None = None) -> dict:
+def guided_record(job: str, results: dict, label: str | None = None) -> dict:
+    """results: {test_id: result} or {test_id: {"result": .., "note": ..}} for a whole session."""
     from . import guided
     dev, base, lab = _labels(job, label)
-    guided.record(dev, lab, test_id, result, note)
+    for tid, v in results.items():
+        v = v if isinstance(v, dict) else {"result": v}
+        guided.record(dev, lab, tid, v["result"], v.get("note", ""))
     return guided_next(job, lab)
 
 
@@ -488,7 +507,7 @@ def soak_finish(job: str, label: str | None = None) -> dict:
     ok = m["awake_share"] is not None and m["awake_share"] < 0.10
     note = f"awake {m['awake_share']:.1%} of {m['screen_off_s'] / 3600:.1f} h screen off, " \
            f"{m['discharge_screen_off_mah']} mAh"
-    guided.record(dev, lab, "PWR-01", "pass" if ok else "fail", note, _rel(raw))
+    guided.record(dev, lab, "PWR-01", "pass" if ok else "fail", note, _rel(raw))  # noqa
     return {"soak": m, "result": "pass" if ok else "fail", "stock_evidence": stock or None}
 
 
@@ -690,15 +709,18 @@ def finish(job: str) -> dict:
             groups.setdefault((d.get("feature"), d["choice"]), []).append(d["id"])
     cands = [{"feature": f, "choice": c, "decisions": ids} for (f, c), ids in groups.items()]
     st = _st(job)
-    g = None
+    cov = None
     if st.get("baseline") and st.get("candidate"):
-        from . import guided
-        g = guided.compare(st["device"], st["baseline"], st["candidate"], _facts(st["device"], st["baseline"]))
-        if g["verdict"] == "FAIL":
-            raise RLError(f"guided tests regressed: {[x['test'] for x in g['regressions']]}; "
-                          "triage them or record give-up decisions first", 4)
+        cov = coverage_status(job)
+        gave_up = {d.get("feature") for d in decs if d["action"] == "give-up"}
+        blocking = [x["requirement"] for x in cov["regressed"]] + \
+                   [x["requirement"] for x in cov["unproven"] if x["level"].startswith("MUST")]
+        blocking = [r for r in blocking if r not in gave_up]
+        if blocking:
+            raise RLError(f"coverage guarantee not met: {blocking}. Prove them (guided_next), fix "
+                          "them, or record a give-up decision with feature=<requirement id>", 4)
     _step(job, "done", "finished")
-    return {"report": _rel(r["report"]), "rule_candidates": cands, "guided": g,
+    return {"report": _rel(r["report"]), "rule_candidates": cands, "coverage": cov,
             "next": "add per-feature verdicts to REPORT.md; propose rules for candidates with a cited source"}
 
 

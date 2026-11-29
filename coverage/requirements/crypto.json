@@ -1,0 +1,22 @@
+{
+  "id": "crypto",
+  "requirement": "Encryption as stock (hardware-backed, FBE/metadata)",
+  "level": "MUST",
+  "sources": [
+    "LOS"
+  ],
+  "proofs": [
+    [
+      "crypto_state",
+      "crypto_type",
+      "metadata_encryption"
+    ],
+    [
+      "SEC-03"
+    ]
+  ],
+  "indicators": [],
+  "on_fail": "Encryption differs: fstab flags come from vendor; never accept a weaker state.",
+  "status": "accepted",
+  "found": null
+}

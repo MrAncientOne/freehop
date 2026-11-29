@@ -1,0 +1,22 @@
+{
+  "id": "fingerprint",
+  "requirement": "Fingerprint enrol and unlock",
+  "level": "MUST",
+  "sources": [
+    "LOS",
+    "PHH-WIKI",
+    "TD-234"
+  ],
+  "proofs": [
+    [
+      "SEC-02"
+    ]
+  ],
+  "indicators": [
+    "fingerprint_service",
+    "fingerprint_sensor_types"
+  ],
+  "on_fail": "Fingerprint: HAL name table in rw-system.sh, persist.sys.phh.fingerprint.nocleanup (phh wiki), UDFPS catalog \u00a71c.",
+  "status": "accepted",
+  "found": null
+}

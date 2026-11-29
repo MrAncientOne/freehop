@@ -1,0 +1,23 @@
+{
+  "id": "display-insets",
+  "requirement": "Status bar / cutout / corners as stock",
+  "level": "MUST",
+  "sources": [
+    "A04E-SESSION",
+    "XDA-A04E",
+    "CATALOG"
+  ],
+  "proofs": [
+    [
+      "inset_frames",
+      "resource_values"
+    ],
+    [
+      "DSP-01"
+    ]
+  ],
+  "indicators": [],
+  "on_fail": "Status bar or cutout: stock_value_overlays (generic).",
+  "status": "accepted",
+  "found": null
+}

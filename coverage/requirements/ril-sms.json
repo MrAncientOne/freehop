@@ -1,0 +1,21 @@
+{
+  "id": "ril-sms",
+  "requirement": "SMS send and receive, also with the screen off",
+  "level": "MUST",
+  "sources": [
+    "XDA-A04E",
+    "XDA-PHH-BUGS",
+    "TD-240",
+    "TD-235"
+  ],
+  "proofs": [
+    [
+      "TEL-04",
+      "TEL-05"
+    ]
+  ],
+  "indicators": [],
+  "on_fail": "SMS lost with screen off: qcril waits for a UI-ready signal (TrebleDroid #240/#235); MTK: IMS APN profile.",
+  "status": "accepted",
+  "found": null
+}

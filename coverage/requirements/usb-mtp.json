@@ -1,0 +1,19 @@
+{
+  "id": "usb-mtp",
+  "requirement": "USB MTP file access",
+  "level": "MUST",
+  "sources": [
+    "LOS"
+  ],
+  "proofs": [
+    [
+      "NET-03"
+    ]
+  ],
+  "indicators": [
+    "usb_config"
+  ],
+  "on_fail": "MTP: sys.usb.config and the USB gadget HAL.",
+  "status": "accepted",
+  "found": null
+}

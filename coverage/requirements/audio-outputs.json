@@ -1,0 +1,23 @@
+{
+  "id": "audio-outputs",
+  "requirement": "Every output stock supports (jack, USB-C, Bluetooth)",
+  "level": "MUST",
+  "sources": [
+    "LOS",
+    "PHH-WIKI",
+    "TD-233"
+  ],
+  "proofs": [
+    [
+      "AUD-06",
+      "AUD-07",
+      "NET-05"
+    ]
+  ],
+  "indicators": [
+    "audio_devices"
+  ],
+  "on_fail": "Jack or USB-C not detected: persist.sys.overlay.devinputjack (phh wiki); A2DP offload for Bluetooth.",
+  "status": "accepted",
+  "found": null
+}

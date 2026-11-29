@@ -1,0 +1,19 @@
+{
+  "id": "audio-mic",
+  "requirement": "Microphones, incl. during video",
+  "level": "SHOULD",
+  "sources": [
+    "LOS",
+    "CATALOG"
+  ],
+  "proofs": [
+    [
+      "AUD-04",
+      "AUD-05"
+    ]
+  ],
+  "indicators": [],
+  "on_fail": "Mic dead or silent while recording video: input routes in audio_policy; Exynos video-mic patch in catalog \u00a71e.",
+  "status": "accepted",
+  "found": null
+}

@@ -1,0 +1,20 @@
+{
+  "id": "vibration",
+  "requirement": "Vibration",
+  "level": "MUST",
+  "sources": [
+    "CATALOG"
+  ],
+  "proofs": [
+    [
+      "SNS-04"
+    ]
+  ],
+  "indicators": [
+    "vibrator_service",
+    "vibrator_cmd_ok"
+  ],
+  "on_fail": "Vibrator: HAL instance names (catalog \u00a71g).",
+  "status": "accepted",
+  "found": null
+}

@@ -1,0 +1,17 @@
+{
+  "id": "media-playback",
+  "requirement": "Video playback and streaming",
+  "level": "MUST",
+  "sources": [
+    "LOS"
+  ],
+  "proofs": [
+    [
+      "MED-01"
+    ]
+  ],
+  "indicators": [],
+  "on_fail": "Playback: codecs and DRM HALs.",
+  "status": "accepted",
+  "found": null
+}

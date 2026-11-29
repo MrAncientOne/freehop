@@ -1,0 +1,21 @@
+{
+  "id": "boot",
+  "requirement": "Boots reliably; boot time similar to stock",
+  "level": "MUST",
+  "sources": [
+    "LOS",
+    "TD-237"
+  ],
+  "proofs": [
+    [
+      "STB-01"
+    ]
+  ],
+  "indicators": [
+    "boot_ms",
+    "sig:boot_failure"
+  ],
+  "on_fail": "Boot: boot_failure and data_unlock signatures; boot_ms; triage.md.",
+  "status": "accepted",
+  "found": null
+}

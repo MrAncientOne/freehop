@@ -1,0 +1,17 @@
+{
+  "id": "face",
+  "requirement": "Face unlock where a vendor face HAL exists (usually an OEM app: info only)",
+  "level": "INFO",
+  "sources": [
+    "CATALOG"
+  ],
+  "proofs": [
+    [
+      "face_service"
+    ]
+  ],
+  "indicators": [],
+  "on_fail": "Face unlock is usually an OEM app: info only.",
+  "status": "accepted",
+  "found": null
+}

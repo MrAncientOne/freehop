@@ -1,0 +1,20 @@
+{
+  "id": "deep-sleep",
+  "requirement": "Suspends with the screen off; no abnormal drain",
+  "level": "MUST",
+  "sources": [
+    "LOS",
+    "SUSPEND"
+  ],
+  "proofs": [
+    [
+      "PWR-01"
+    ]
+  ],
+  "indicators": [
+    "suspend_success"
+  ],
+  "on_fail": "No deep sleep: wakeup sources, suspend_stats; a vendor service polling (sonim #41).",
+  "status": "accepted",
+  "found": null
+}

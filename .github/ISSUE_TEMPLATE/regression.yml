@@ -1,0 +1,32 @@
+name: Regression no check caught
+description: Something worked on stock and not on the candidate, and freehop's verdict missed it.
+labels: [coverage]
+body:
+  - type: textarea
+    id: symptom
+    attributes:
+      label: Symptom
+      description: What you saw or heard, and what stock did instead.
+    validations: {required: true}
+  - type: input
+    id: platform
+    attributes:
+      label: Platform facts
+      description: "From devices/<id>/dossier.json: platform (SoC), vendor API level, relevant HALs. No model or serial."
+    validations: {required: true}
+  - type: input
+    id: image
+    attributes:
+      label: GSI image
+      description: Name and build date of the GSI.
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Evidence
+      description: "Paths under work/ (snapshot raw output, logs) and the coverage status at the time (./rl coverage status <job>). Scrub IMEI, serials, MACs and phone numbers first."
+    validations: {required: true}
+  - type: textarea
+    id: workaround
+    attributes:
+      label: Workaround found (if any)
+      description: Prop, overlay or setting, with the source where you found it.

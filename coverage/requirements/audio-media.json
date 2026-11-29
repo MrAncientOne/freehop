@@ -1,0 +1,19 @@
+{
+  "id": "audio-media",
+  "requirement": "Media audio playback",
+  "level": "MUST",
+  "sources": [
+    "LOS"
+  ],
+  "proofs": [
+    [
+      "AUD-01"
+    ]
+  ],
+  "indicators": [
+    "audio_devices"
+  ],
+  "on_fail": "No media sound: compare audio_devices and the audio HAL in init_services; triage.md Audio.",
+  "status": "accepted",
+  "found": null
+}

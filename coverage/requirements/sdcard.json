@@ -1,0 +1,20 @@
+{
+  "id": "sdcard",
+  "requirement": "SD card where the phone has a slot",
+  "level": "MUST",
+  "sources": [
+    "LOS"
+  ],
+  "proofs": [
+    [
+      "volumes"
+    ],
+    [
+      "STO-01"
+    ]
+  ],
+  "indicators": [],
+  "on_fail": "SD card: vold and volumes.",
+  "status": "accepted",
+  "found": null
+}

@@ -1,0 +1,17 @@
+{
+  "id": "hdr",
+  "requirement": "HDR10 where stock had it",
+  "level": "SHOULD",
+  "sources": [
+    "LOS"
+  ],
+  "proofs": [
+    [
+      "hdr_types"
+    ]
+  ],
+  "indicators": [],
+  "on_fail": "HDR types from the composer HAL: catalog \u00a71d (unverified area).",
+  "status": "accepted",
+  "found": null
+}

@@ -1,0 +1,19 @@
+{
+  "id": "video",
+  "requirement": "Video recording front and rear",
+  "level": "MUST",
+  "sources": [
+    "LOS"
+  ],
+  "proofs": [
+    [
+      "CAM-03"
+    ]
+  ],
+  "indicators": [
+    "hw_encoder_ok"
+  ],
+  "on_fail": "Video: hw_encoder_ok and media.c2 HAL; linker signatures.",
+  "status": "accepted",
+  "found": null
+}

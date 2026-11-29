@@ -1,0 +1,20 @@
+{
+  "id": "touch-wake",
+  "requirement": "Touch works after wake (sec_tsp)",
+  "level": "MUST",
+  "sources": [
+    "TD-225",
+    "XDA-A04E"
+  ],
+  "proofs": [
+    [
+      "DSP-04"
+    ]
+  ],
+  "indicators": [
+    "input_devices"
+  ],
+  "on_fail": "Touch dead after wake: sec_tsp workaround (TrebleDroid #225).",
+  "status": "accepted",
+  "found": null
+}

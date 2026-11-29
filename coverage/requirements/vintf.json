@@ -1,0 +1,21 @@
+{
+  "id": "vintf",
+  "requirement": "Vendor HALs all bound (VINTF)",
+  "level": "MUST",
+  "sources": [
+    "CATALOG"
+  ],
+  "proofs": [
+    [
+      "features",
+      "hals"
+    ]
+  ],
+  "indicators": [
+    "services",
+    "sig:vintf"
+  ],
+  "on_fail": "Missing HAL or feature: VINTF and VNDK window (catalog \u00a71i).",
+  "status": "accepted",
+  "found": null
+}

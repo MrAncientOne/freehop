@@ -1,0 +1,21 @@
+{
+  "id": "nfc",
+  "requirement": "NFC where stock had it",
+  "level": "MUST",
+  "sources": [
+    "LOS",
+    "PHH-WIKI"
+  ],
+  "proofs": [
+    [
+      "NET-08"
+    ]
+  ],
+  "indicators": [
+    "nfc_service",
+    "nfc_enable_ok"
+  ],
+  "on_fail": "NFC: NFC HAL in hals; TrebleDroid NFC forks.",
+  "status": "accepted",
+  "found": null
+}

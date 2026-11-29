@@ -1,0 +1,19 @@
+{
+  "id": "audio-call",
+  "requirement": "In-call audio (earpiece) both directions",
+  "level": "MUST",
+  "sources": [
+    "LOS",
+    "PHH-WIKI",
+    "A04E-SESSION"
+  ],
+  "proofs": [
+    [
+      "AUD-02"
+    ]
+  ],
+  "indicators": [],
+  "on_fail": "In-call audio: try the stock-route props first (phh 'Disable Voice Call In', A2DP offload) as a family rule keyed on the audio HAL; catalog \u00a71e.",
+  "status": "accepted",
+  "found": null
+}

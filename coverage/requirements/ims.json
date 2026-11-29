@@ -1,0 +1,22 @@
+{
+  "id": "ims",
+  "requirement": "VoLTE / VoWiFi where stock had it",
+  "level": "SHOULD",
+  "sources": [
+    "CATALOG",
+    "XDA-PHH-BUGS"
+  ],
+  "proofs": [
+    [
+      "ims_registered"
+    ],
+    [
+      "TEL-07",
+      "TEL-08"
+    ]
+  ],
+  "indicators": [],
+  "on_fail": "IMS not registered: catalog \u00a71a (trusted ImsService, APK signature, carrier config).",
+  "status": "accepted",
+  "found": null
+}

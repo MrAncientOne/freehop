@@ -1,0 +1,17 @@
+{
+  "id": "wifi-mac",
+  "requirement": "Wi-Fi MAC same as stock",
+  "level": "MUST",
+  "sources": [
+    "LOS"
+  ],
+  "proofs": [
+    [
+      "wifi_mac_hash"
+    ]
+  ],
+  "indicators": [],
+  "on_fail": "MAC differs from stock: MAC provisioning from vendor (nvram/wlan firmware), not a randomised address.",
+  "status": "accepted",
+  "found": null
+}

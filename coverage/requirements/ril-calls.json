@@ -1,0 +1,26 @@
+{
+  "id": "ril-calls",
+  "requirement": "RIL calls and data",
+  "level": "MUST",
+  "sources": [
+    "LOS",
+    "XDA-SIM"
+  ],
+  "proofs": [
+    [
+      "data_reg",
+      "sim_states",
+      "voice_reg"
+    ],
+    [
+      "TEL-02",
+      "TEL-06"
+    ]
+  ],
+  "indicators": [
+    "network_types"
+  ],
+  "on_fail": "Radio down: voice_reg/data_reg lost; logcat -b radio; RIL HAL in init_services and hals.",
+  "status": "accepted",
+  "found": null
+}

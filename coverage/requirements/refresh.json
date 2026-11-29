@@ -1,0 +1,20 @@
+{
+  "id": "refresh",
+  "requirement": "Refresh rates as stock",
+  "level": "SHOULD",
+  "sources": [
+    "PHH-WIKI",
+    "XDA-PHH-BUGS"
+  ],
+  "proofs": [
+    [
+      "DSP-05"
+    ]
+  ],
+  "indicators": [
+    "display_modes"
+  ],
+  "on_fail": "Refresh rate: persist.sys.phh.dynamic_fps / force fps (phh wiki, catalog \u00a71d).",
+  "status": "accepted",
+  "found": null
+}

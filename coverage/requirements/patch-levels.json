@@ -1,0 +1,18 @@
+{
+  "id": "patch-levels",
+  "requirement": "Patch levels recorded",
+  "level": "INFO",
+  "sources": [
+    "LOS"
+  ],
+  "proofs": [
+    [
+      "system_spl",
+      "vendor_spl"
+    ]
+  ],
+  "indicators": [],
+  "on_fail": "Recorded for the patch-level preflight and the report; a vendor patch level older than the system's is expected on EOL vendors.",
+  "status": "accepted",
+  "found": null
+}

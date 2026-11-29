@@ -1,0 +1,17 @@
+{
+  "id": "audio-speaker",
+  "requirement": "Speakerphone",
+  "level": "MUST",
+  "sources": [
+    "LOS"
+  ],
+  "proofs": [
+    [
+      "AUD-03"
+    ]
+  ],
+  "indicators": [],
+  "on_fail": "Speakerphone: audio_policy routes; catalog \u00a71e.",
+  "status": "accepted",
+  "found": null
+}

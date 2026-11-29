@@ -1,0 +1,20 @@
+{
+  "id": "ril-emergency",
+  "requirement": "Emergency calling numbers present (never dialled in tests)",
+  "level": "MUST",
+  "sources": [
+    "LOS"
+  ],
+  "proofs": [
+    [
+      "emergency_numbers"
+    ],
+    [
+      "TEL-10"
+    ]
+  ],
+  "indicators": [],
+  "on_fail": "Emergency numbers missing: ril.ecclist and the emergency number database; never test by dialling.",
+  "status": "accepted",
+  "found": null
+}

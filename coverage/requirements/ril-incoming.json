@@ -1,0 +1,17 @@
+{
+  "id": "ril-incoming",
+  "requirement": "Incoming calls ring (MTK EAIC rewrite breaks this)",
+  "level": "MUST",
+  "sources": [
+    "TD-200"
+  ],
+  "proofs": [
+    [
+      "TEL-03"
+    ]
+  ],
+  "indicators": [],
+  "on_fail": "Incoming calls never ring on MediaTek: the EAIC rewrite in rw-system.sh (TrebleDroid #200).",
+  "status": "accepted",
+  "found": null
+}

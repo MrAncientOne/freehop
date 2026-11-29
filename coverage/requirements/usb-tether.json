@@ -1,0 +1,19 @@
+{
+  "id": "usb-tether",
+  "requirement": "USB tethering where stock had it",
+  "level": "MUST",
+  "sources": [
+    "LOS"
+  ],
+  "proofs": [
+    [
+      "NET-04"
+    ]
+  ],
+  "indicators": [
+    "tetherable"
+  ],
+  "on_fail": "USB tethering: tetherableUsbRegexs overlay.",
+  "status": "accepted",
+  "found": null
+}

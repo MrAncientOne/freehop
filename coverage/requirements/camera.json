@@ -1,0 +1,24 @@
+{
+  "id": "camera",
+  "requirement": "Front and rear cameras; all lenses stock had",
+  "level": "MUST/SHOULD",
+  "sources": [
+    "LOS",
+    "XDA-PHH-BUGS",
+    "CATALOG"
+  ],
+  "proofs": [
+    [
+      "CAM-01",
+      "CAM-02"
+    ]
+  ],
+  "indicators": [
+    "camera_ids",
+    "camera_count",
+    "camera_opened_ids"
+  ],
+  "on_fail": "Missing lens: aux camera exposure, SYSTEM_CAMERA (catalog \u00a71b); camera_opened_ids shows what the app could open.",
+  "status": "accepted",
+  "found": null
+}

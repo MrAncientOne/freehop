@@ -1,0 +1,17 @@
+{
+  "id": "tests-identical",
+  "requirement": "Same checks on stock and candidate",
+  "level": "MUST",
+  "sources": [
+    "CATALOG"
+  ],
+  "proofs": [
+    [
+      "identity"
+    ]
+  ],
+  "indicators": [],
+  "on_fail": "Identity must be recorded on both.",
+  "status": "accepted",
+  "found": null
+}

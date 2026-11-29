@@ -1,0 +1,21 @@
+{
+  "id": "brightness",
+  "requirement": "Full brightness range, auto-brightness",
+  "level": "MUST",
+  "sources": [
+    "PHH-WIKI",
+    "CATALOG"
+  ],
+  "proofs": [
+    [
+      "DSP-02",
+      "DSP-03"
+    ]
+  ],
+  "indicators": [
+    "resource_values"
+  ],
+  "on_fail": "Brightness: config_screenBrightness*/autoBrightness overlays and backlight scale (catalog \u00a71d).",
+  "status": "accepted",
+  "found": null
+}

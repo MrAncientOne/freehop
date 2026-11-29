@@ -1,0 +1,19 @@
+{
+  "id": "keys",
+  "requirement": "Hardware keys",
+  "level": "MUST",
+  "sources": [
+    "CATALOG"
+  ],
+  "proofs": [
+    [
+      "KEY-01"
+    ]
+  ],
+  "indicators": [
+    "input_devices"
+  ],
+  "on_fail": "Keys: keylayouts and input_devices.",
+  "status": "accepted",
+  "found": null
+}

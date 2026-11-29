@@ -1,0 +1,20 @@
+{
+  "id": "wifi-bpf",
+  "requirement": "Networking on old kernels (BPF) and VPN don't crash system_server",
+  "level": "MUST",
+  "sources": [
+    "TD-228",
+    "TD-239"
+  ],
+  "proofs": [
+    [
+      "crashing_processes",
+      "dropbox_crashes",
+      "validated_transports"
+    ]
+  ],
+  "indicators": [],
+  "on_fail": "Old-kernel BPF: TrebleDroid #228/#239; the Tethering-nobpf overlay.",
+  "status": "accepted",
+  "found": null
+}

@@ -1,0 +1,19 @@
+{
+  "id": "display-res",
+  "requirement": "Same resolution (and density) as stock",
+  "level": "MUST/SHOULD",
+  "sources": [
+    "LOS"
+  ],
+  "proofs": [
+    [
+      "display_density",
+      "display_modes",
+      "display_size"
+    ]
+  ],
+  "indicators": [],
+  "on_fail": "Resolution or density differs: ro.sf.lcd_density, display modes from the composer HAL.",
+  "status": "accepted",
+  "found": null
+}

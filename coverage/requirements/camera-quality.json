@@ -1,0 +1,17 @@
+{
+  "id": "camera-quality",
+  "requirement": "Photo quality parity",
+  "level": "SHOULD",
+  "sources": [
+    "CATALOG"
+  ],
+  "proofs": [
+    [
+      "CAM-05"
+    ]
+  ],
+  "indicators": [],
+  "on_fail": "Quality is mostly the OEM camera app: carry it or accept, catalog \u00a71b.",
+  "status": "accepted",
+  "found": null
+}

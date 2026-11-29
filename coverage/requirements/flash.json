@@ -1,0 +1,17 @@
+{
+  "id": "flash",
+  "requirement": "Flash and torch",
+  "level": "SHOULD",
+  "sources": [
+    "CATALOG"
+  ],
+  "proofs": [
+    [
+      "CAM-04"
+    ]
+  ],
+  "indicators": [],
+  "on_fail": "Torch: camera HAL flash info; Samsung flash strength prop (catalog \u00a71b).",
+  "status": "accepted",
+  "found": null
+}

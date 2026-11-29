@@ -1,0 +1,22 @@
+{
+  "id": "ril-sim-slots",
+  "requirement": "Every SIM slot as on stock",
+  "level": "MUST",
+  "sources": [
+    "XDA-A04E",
+    "XDA-SIM"
+  ],
+  "proofs": [
+    [
+      "sim_states"
+    ],
+    [
+      "TEL-01",
+      "TEL-09"
+    ]
+  ],
+  "indicators": [],
+  "on_fail": "SIM slot not READY: multi-SIM config props, RIL instances in hals.",
+  "status": "accepted",
+  "found": null
+}

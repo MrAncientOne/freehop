@@ -1,0 +1,20 @@
+{
+  "id": "codecs",
+  "requirement": "Hardware encode/decode as stock",
+  "level": "MUST",
+  "sources": [
+    "LOS"
+  ],
+  "proofs": [
+    [
+      "MED-01"
+    ]
+  ],
+  "indicators": [
+    "hw_encoder_ok",
+    "hals"
+  ],
+  "on_fail": "Codecs: media.c2/omx HALs in hals; media_codecs XML.",
+  "status": "accepted",
+  "found": null
+}

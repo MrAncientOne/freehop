@@ -1,127 +1,315 @@
-"""What the suite must catch, where each requirement comes from, and which checks catch it.
+"""The coverage map: what must work, where each requirement comes from, and what proves it.
 
-A check is a diff fact (snapshot, detector or probe; see diff.FACT_RULES), a log signature
-(logs.SIGNATURES), a preflight check (stages), or a guided test id (guided.TESTS).
-tests/test_coverage.py fails if any requirement has no check, any check doesn't exist, or any
-check isn't tied to a requirement, so the suite and this map can't drift apart.
+One file per requirement in coverage/requirements/<id>.json, so a new finding is one
+self-contained pull request (docs/coverage.md):
 
-When a regression is found that no check caught (or a human had to point at it), add the
-requirement here with its source, then the detector, then the test (AGENTS.md, Generalise first).
+  requirement   what must work, in a sentence
+  level         MUST | SHOULD | INFO
+  sources       keys of coverage/sources.json (URL or in-repo evidence)
+  proofs        alternative sets of checks; the requirement is PROVEN when every applicable
+                check in one set passed. Cheap automatic sets come first, so guided tests are
+                asked only when no automatic set could prove it (compression without losing
+                coverage: the map is unchanged, fewer tests run)
+  indicators    checks that inform triage but don't prove anything
+  on_fail       what a failure means and where to look: the AI's first lead
+  status        accepted | proposed
+  found         for requirements added from a real regression: date, platform facts (never a
+                model or serial), symptom, fixture paths
+
+A check is a diff fact (diff.FACT_RULES), a guided test (guided.TESTS), a log signature
+(sig:<name>), a preflight check (preflight:<name>) or `identity`.
 """
+from __future__ import annotations
 
-SOURCES = {
-    "LOS": "https://raw.githubusercontent.com/LineageOS/charter/main/device-support-requirements.md",
-    "PHH-WIKI": "https://github.com/phhusson/treble_experimentations/wiki/Common-Issues-and-fixes",
-    "TD-200": "https://github.com/TrebleDroid/treble_experimentations/issues/200",
-    "TD-240": "https://github.com/TrebleDroid/treble_experimentations/issues/240",
-    "TD-235": "https://github.com/TrebleDroid/treble_experimentations/issues/235",
-    "TD-225": "https://github.com/TrebleDroid/treble_experimentations/issues/225",
-    "TD-228": "https://github.com/TrebleDroid/treble_experimentations/issues/228",
-    "TD-237": "https://github.com/TrebleDroid/treble_experimentations/issues/237",
-    "TD-239": "https://github.com/TrebleDroid/treble_experimentations/issues/239",
-    "TD-218": "https://github.com/TrebleDroid/treble_experimentations/issues/218",
-    "TD-233": "https://github.com/TrebleDroid/treble_experimentations/issues/233",
-    "TD-234": "https://github.com/TrebleDroid/treble_experimentations/issues/234",
-    "XDA-A04E": "https://xdaforums.com/t/custom-recovery-gsi-how-to-install-twrp-and-gsis-in-the-a04e.4640124/",
-    "XDA-PHH-BUGS": "https://xdaforums.com/t/current-bugs-on-phh-gsi-roms.4657986/",
-    "XDA-SIM": "https://xdaforums.com/t/sim-and-service-issues-on-most-gsi-roms.4609741/",
-    "A04E-SESSION": "notes: first A04e session 2026-11-29 (display insets, call audio, KeyMint SPL, UI jank)",
-    "CATALOG": "research/gsi-quirk-catalog.md",
-    "SUSPEND": "https://github.com/ndoo/sonim-xp8-gsi/issues/41",
-}
+import json
+import re
 
-# id: (requirement, level, [sources], [checks])
-REQUIREMENTS: dict[str, tuple[str, str, list[str], list[str]]] = {
-    # audio
-    "audio-media": ("Media audio playback", "MUST", ["LOS"], ["AUD-01", "audio_devices"]),
-    "audio-call": ("In-call audio (earpiece) both directions", "MUST",
-                   ["LOS", "PHH-WIKI", "A04E-SESSION"], ["AUD-02"]),
-    "audio-speaker": ("Speakerphone", "MUST", ["LOS"], ["AUD-03"]),
-    "audio-mic": ("Microphones, incl. during video", "SHOULD", ["LOS", "CATALOG"], ["AUD-04", "AUD-05"]),
-    "audio-outputs": ("Every output stock supports (jack, USB-C, Bluetooth)", "MUST",
-                      ["LOS", "PHH-WIKI", "TD-233"], ["AUD-06", "AUD-07", "NET-05", "audio_devices"]),
-    "audio-ring": ("Ringtone and notification sound", "MUST", ["LOS"], ["AUD-08"]),
-    # telephony
-    "ril-calls": ("RIL calls and data", "MUST", ["LOS", "XDA-SIM"],
-                  ["TEL-02", "TEL-06", "voice_reg", "data_reg", "sim_states", "network_types"]),
-    "ril-incoming": ("Incoming calls ring (MTK EAIC rewrite breaks this)", "MUST",
-                     ["TD-200"], ["TEL-03"]),
-    "ril-sms": ("SMS send and receive, also with the screen off", "MUST",
-                ["XDA-A04E", "XDA-PHH-BUGS", "TD-240", "TD-235"], ["TEL-04", "TEL-05"]),
-    "ril-emergency": ("Emergency calling numbers present (never dialled in tests)", "MUST",
-                      ["LOS"], ["TEL-10", "emergency_numbers"]),
-    "ril-sim-slots": ("Every SIM slot as on stock", "MUST", ["XDA-A04E", "XDA-SIM"], ["TEL-01", "TEL-09", "sim_states"]),
-    "ims": ("VoLTE / VoWiFi where stock had it", "SHOULD", ["CATALOG", "XDA-PHH-BUGS"],
-            ["TEL-07", "TEL-08", "ims_registered"]),
-    # encryption, security
-    "crypto": ("Encryption as stock (hardware-backed, FBE/metadata)", "MUST", ["LOS"],
-               ["SEC-03", "crypto_state", "crypto_type", "metadata_encryption"]),
-    "keystore-spl": ("Candidate patch level not older than the keys on userdata (else no unlock)", "MUST",
-                     ["A04E-SESSION", "CATALOG"], ["preflight:spl", "sig:patchlevel_rollback", "sig:data_unlock_failed"]),
-    "lockscreen": ("Screen lock set, survives reboot", "MUST", ["TD-218"], ["SEC-01"]),
-    "selinux": ("SELinux enforcing, no new denials", "MUST", ["LOS"], ["selinux", "avc_denials"]),
-    "fingerprint": ("Fingerprint enrol and unlock", "MUST", ["LOS", "PHH-WIKI", "TD-234"],
-                    ["SEC-02", "fingerprint_service", "fingerprint_sensor_types"]),
-    "face": ("Face unlock where a vendor face HAL exists (usually an OEM app: info only)", "INFO",
-             ["CATALOG"], ["face_service"]),
-    # connectivity
-    "wifi": ("Wi-Fi works with internet, same bands", "MUST", ["LOS", "PHH-WIKI"],
-             ["NET-01", "wifi_enabled", "wifi_enable_ok", "validated_transports", "wifi_scan_count",
-              "wifi_bands_seen"]),
-    "wifi-mac": ("Wi-Fi MAC same as stock", "MUST", ["LOS"], ["wifi_mac_hash"]),
-    "wifi-bpf": ("Networking on old kernels (BPF) and VPN don't crash system_server", "MUST",
-                 ["TD-228", "TD-239"], ["validated_transports", "crashing_processes", "dropbox_crashes"]),
-    "hotspot": ("Wi-Fi hotspot", "MUST", ["LOS"], ["NET-02", "tetherable"]),
-    "usb-mtp": ("USB MTP file access", "MUST", ["LOS"], ["NET-03", "usb_config"]),
-    "usb-tether": ("USB tethering where stock had it", "MUST", ["LOS"], ["NET-04", "tetherable"]),
-    "bt": ("Bluetooth works, audio stable, SystemUI stable", "MUST", ["LOS", "PHH-WIKI", "TD-228"],
-           ["NET-05", "NET-06", "bluetooth_enabled", "bt_enable_ok", "bt_profiles", "a2dp_offload_disabled"]),
-    "bt-mac": ("Bluetooth MAC same as stock", "MUST", ["LOS"], ["bt_mac_hash"]),
-    "bt-tether": ("Bluetooth tethering", "SHOULD", ["LOS"], ["NET-07"]),
-    "nfc": ("NFC where stock had it", "MUST", ["LOS", "PHH-WIKI"], ["NET-08", "nfc_service", "nfc_enable_ok"]),
-    "gps": ("GPS where stock had it", "MUST", ["LOS"], ["NET-09", "location_providers", "gnss_hardware"]),
-    # camera, media
-    "camera": ("Front and rear cameras; all lenses stock had", "MUST/SHOULD", ["LOS", "XDA-PHH-BUGS", "CATALOG"],
-               ["CAM-01", "CAM-02", "camera_ids", "camera_count", "camera_opened_ids"]),
-    "video": ("Video recording front and rear", "MUST", ["LOS"], ["CAM-03", "hw_encoder_ok"]),
-    "flash": ("Flash and torch", "SHOULD", ["CATALOG"], ["CAM-04"]),
-    "camera-quality": ("Photo quality parity", "SHOULD", ["CATALOG"], ["CAM-05"]),
-    "codecs": ("Hardware encode/decode as stock", "MUST", ["LOS"], ["MED-01", "hw_encoder_ok", "hals"]),
-    # display, input, sensors
-    "display-res": ("Same resolution (and density) as stock", "MUST/SHOULD", ["LOS"],
-                    ["display_size", "display_density", "display_modes"]),
-    "display-insets": ("Status bar / cutout / corners as stock", "MUST",
-                       ["A04E-SESSION", "XDA-A04E", "CATALOG"], ["DSP-01", "resource_values", "inset_frames"]),
-    "brightness": ("Full brightness range, auto-brightness", "MUST", ["PHH-WIKI", "CATALOG"],
-                   ["DSP-02", "DSP-03", "resource_values"]),
-    "refresh": ("Refresh rates as stock", "SHOULD", ["PHH-WIKI", "XDA-PHH-BUGS"], ["DSP-05", "display_modes"]),
-    "hdr": ("HDR10 where stock had it", "SHOULD", ["LOS"], ["hdr_types"]),
-    "ui-smooth": ("UI as smooth as stock (composition, missed frames)", "MUST",
-                  ["A04E-SESSION", "XDA-PHH-BUGS"],
-                  ["ui_janky_pct_settings", "ui_p90_ms_settings", "ui_janky_pct_shade", "ui_p90_ms_shade",
-                   "sf_gpu_missed_delta", "sf_hwc_missed_delta", "client_composition_active", "client_composition"]),
-    "touch-wake": ("Touch works after wake (sec_tsp)", "MUST", ["TD-225", "XDA-A04E"],
-                   ["DSP-04", "input_devices"]),
-    "wake-gestures": ("DT2W / AOD as stock", "SHOULD", ["PHH-WIKI"], ["DSP-06"]),
-    "sensors": ("Accelerometer, gyroscope, proximity, light", "MUST", ["LOS"],
-                ["SNS-01", "SNS-02", "SNS-03", "DSP-03", "sensor_types"]),
-    "vibration": ("Vibration", "MUST", ["CATALOG"], ["SNS-04", "vibrator_service", "vibrator_cmd_ok"]),
-    "keys": ("Hardware keys", "MUST", ["CATALOG"], ["KEY-01", "input_devices"]),
-    "sdcard": ("SD card where the phone has a slot", "MUST", ["LOS"], ["STO-01", "volumes"]),
-    # power, stability, platform
-    "deep-sleep": ("Suspends with the screen off; no abnormal drain", "MUST", ["LOS", "SUSPEND"],
-                   ["PWR-01", "suspend_success"]),
-    "charging": ("Charging, offline charging", "MUST", ["CATALOG"], ["PWR-02", "battery_present"]),
-    "boot": ("Boots reliably; boot time similar to stock", "MUST", ["LOS", "TD-237"],
-             ["STB-01", "boot_ms", "sig:boot_failure"]),
-    "stability": ("No screen-of-death, no crash loops, vendor services stay up", "MUST", ["LOS", "TD-237"],
-                  ["STB-02", "crashing_processes", "dropbox_crashes", "init_services", "hals"]),
-    "vintf": ("Vendor HALs all bound (VINTF)", "MUST", ["CATALOG"], ["hals", "services", "features", "sig:vintf"]),
-    "oem-overlays": ("OEM overlay values carried over", "MUST", ["A04E-SESSION", "CATALOG"], ["resource_values"]),
-    "patch-levels": ("Patch levels recorded", "INFO", ["LOS"], ["system_spl", "vendor_spl"]),
-    "media-playback": ("Video playback and streaming", "MUST", ["LOS"], ["MED-01"]),
-    "tests-identical": ("Same checks on stock and candidate", "MUST", ["CATALOG"], ["identity"]),
-    "gpu-renderer": ("GPU driver in use as on stock", "SHOULD", ["A04E-SESSION"], ["gles_renderer"]),
-}
+from .common import ROOT, RLError, now
 
+COV = ROOT / "coverage"
 PRE_CHECKS = {"preflight:spl"}
+LEVELS = {"MUST", "SHOULD", "INFO", "MUST/SHOULD"}
+
+
+def _load():
+    reqs = {}
+    for p in sorted((COV / "requirements").glob("*.json")):
+        d = json.loads(p.read_text())
+        reqs[d["id"]] = d
+    return reqs, json.loads((COV / "sources.json").read_text())
+
+
+REQS, SOURCES = _load()
+# flat view: id -> (text, level, sources, every check named)
+REQUIREMENTS = {k: (v["requirement"], v["level"], v["sources"],
+                    sorted({c for p in v["proofs"] for c in p} | set(v["indicators"])))
+                for k, v in REQS.items()}
+
+
+def known_checks() -> set[str]:
+    from . import guided, logs
+    from .diff import FACT_RULES
+    return set(FACT_RULES) | set(guided.BY_ID) | {f"sig:{n}" for n, _ in logs.SIGNATURES} | \
+        PRE_CHECKS | {"identity"}
+
+
+def validate(req: dict, sources: dict | None = None, known: set[str] | None = None) -> None:
+    sources = SOURCES if sources is None else sources
+    known = known_checks() if known is None else known
+    rid = req.get("id", "")
+    if not re.fullmatch(r"[a-z0-9][a-z0-9-]{1,48}", rid):
+        raise RLError("id: lowercase words joined by '-'")
+    for k in ("requirement", "level", "sources", "proofs", "indicators", "on_fail", "status"):
+        if k not in req:
+            raise RLError(f"{rid}: missing {k}")
+    if req["level"] not in LEVELS:
+        raise RLError(f"{rid}: level must be one of {sorted(LEVELS)}")
+    if req["status"] not in ("accepted", "proposed"):
+        raise RLError(f"{rid}: status accepted | proposed")
+    if not req["sources"] or any(s not in sources for s in req["sources"]):
+        raise RLError(f"{rid}: every source must be a key of coverage/sources.json")
+    if not req["proofs"] or any(not p for p in req["proofs"]):
+        raise RLError(f"{rid}: at least one non-empty proof set")
+    for c in [c for p in req["proofs"] for c in p] + req["indicators"]:
+        if c not in known:
+            raise RLError(f"{rid}: check {c!r} does not exist (add the detector or guided test first)")
+    for p in req["proofs"]:
+        if any(c.startswith("sig:") for c in p):
+            raise RLError(f"{rid}: a log signature can only be an indicator (its absence proves nothing)")
+    if len(req["on_fail"].strip()) < 15:
+        raise RLError(f"{rid}: on_fail must tell the next reader where to look")
+    f = req.get("found")
+    if f:
+        for k in ("date", "platform", "fixtures", "symptom"):
+            if not f.get(k):
+                raise RLError(f"{rid}: found.{k} is required for a requirement added from a regression")
+        if re.search(r"\bSM-[A-Z]\d{3}|\b(model|serial|device_name|fingerprint)\b",
+                     json.dumps(f.get("platform")), re.I):
+            raise RLError(f"{rid}: found.platform holds shared facts (SoC, HAL, vendor API), not a model")
+        for fx in f["fixtures"]:
+            if not (ROOT / fx).is_file():
+                raise RLError(f"{rid}: fixture {fx} does not exist")
+
+
+# ---- evaluation: requirement status from one run's results -----------------------------------
+
+def check_status(check: str, ctx: dict) -> str:
+    """pass | fail | na | unknown for one check in this run.
+
+    ctx: findings (diff findings), stock / cand (facts), plan (applicable guided ids),
+    gstock / gcand (guided results), pre (preflight results by name)."""
+    from .diff import FACT_RULES
+    if check == "identity":
+        return "pass" if ctx["cand"].get("identity") else "unknown"
+    if check.startswith("preflight:"):
+        r = (ctx.get("pre") or {}).get(check.split(":", 1)[1])
+        if not r or r.get("status") == "unknown":
+            return "unknown"
+        return "pass" if r["status"] == "ok" else "fail"
+    if check.startswith("sig:"):
+        return "unknown"
+    if check in FACT_RULES:
+        b, c = ctx["stock"].get(check), ctx["cand"].get(check)
+        if b is None:
+            return "unknown"
+        if c is None:
+            return "unknown"
+        bad = [f for f in ctx["findings"] if f["fact"] == check and f["severity"] == "regression"]
+        return "fail" if bad else "pass"
+    if check not in ctx["plan"]:
+        return "na"                                   # stock lacks the hardware
+    sr = (ctx["gstock"].get(check) or {}).get("result")
+    if sr in ("fail", "na", "skip"):
+        return "na"                                   # didn't work on stock either
+    cr = (ctx["gcand"].get(check) or {}).get("result")
+    return {"pass": "pass", "fail": "fail", "na": "na"}.get(cr, "unknown")
+
+
+def _cost(checks: list[str]) -> tuple:
+    from . import guided
+    g = [c for c in checks if c in guided.BY_ID]
+    return (len({guided.BY_ID[c].get("session", c) for c in g}), len(g), len(checks))
+
+
+def status(ctx: dict, reqs: dict | None = None) -> dict:
+    """Per requirement: proven | regressed | unproven | na, with the cheapest open proof."""
+    reqs = REQS if reqs is None else reqs
+    out = {}
+    for rid, r in reqs.items():
+        sets = [[(c, check_status(c, ctx)) for c in p] for p in r["proofs"]]
+        allc = [x for s in sets for x in s] + [(c, check_status(c, ctx)) for c in r["indicators"]]
+        failed = sorted({c for c, st in allc if st == "fail"})
+        proven = [s for s in sets if all(st in ("pass", "na") for _, st in s)
+                  and any(st == "pass" for _, st in s)]
+        from . import guided
+        flat = [x for s in sets for x in s]
+        g_states = [stt for c, stt in flat if c in guided.BY_ID]
+        if failed:
+            st = "regressed"
+        elif proven:
+            st = "proven"
+        elif all(stt in ("na", "unknown") for _, stt in flat) and g_states and \
+                all(stt == "na" for stt in g_states):
+            st = "na"     # the human-checkable path says stock lacks it or it failed on stock too
+        else:
+            st = "unproven"
+        # what could still prove it: sets whose only open checks are guided tests (a human can
+        # do those; an unknown fact needs a re-run or a parser fix instead)
+        open_sets, stuck = [], set()
+        for s in sets:
+            if any(stt == "fail" for _, stt in s):
+                continue
+            unk = [c for c, stt in s if stt == "unknown"]
+            if unk and all(c in guided.BY_ID for c in unk):
+                open_sets.append(unk)
+            stuck |= {c for c in unk if c not in guided.BY_ID}
+        out[rid] = {"status": st, "level": r["level"], "failed": failed,
+                    "proven_by": [c for c, _ in proven[0]] if proven else None,
+                    "needs": min(open_sets, key=_cost) if st == "unproven" and open_sets else None,
+                    "unknown_facts": sorted(stuck) if st == "unproven" and not open_sets else None,
+                    "on_fail": r["on_fail"] if st == "regressed" else None}
+    return out
+
+
+def summary(st: dict) -> dict:
+    """What the AI needs: the guarantee, regressions with their lead, and what is unproven."""
+    by: dict[str, list] = {}
+    for rid, v in st.items():
+        by.setdefault(v["status"], []).append(rid)
+    must_open = [r for r in by.get("unproven", []) if st[r]["level"].startswith("MUST")]
+    return {"guarantee": "met" if not must_open and not by.get("regressed") else "not met",
+            "counts": {k: len(v) for k, v in sorted(by.items())},
+            "regressed": [{"requirement": r, "failed": st[r]["failed"], "lead": st[r]["on_fail"]}
+                          for r in by.get("regressed", [])],
+            "unproven": [{"requirement": r, "level": st[r]["level"], "needs": st[r]["needs"],
+                          **({"unknown_facts": st[r]["unknown_facts"],
+                              "fix": "re-run evaluate, or widen the parser with this output as a fixture"}
+                             if st[r]["unknown_facts"] else {})}
+                         for r in by.get("unproven", [])]}
+
+
+def needed_guided(st: dict) -> set[str]:
+    """Guided tests worth asking for: those in the cheapest open proof of an unproven requirement."""
+    from . import guided
+    return {c for v in st.values() if v["status"] == "unproven" and v["needs"]
+            for c in v["needs"] if c in guided.BY_ID}
+
+
+# ---- growing the map: proposals ---------------------------------------------------------------
+
+_SCRUB = [
+    (re.compile(r"\b\d{15}\b"), "<IMEI>"),
+    (re.compile(r"\b89\d{17,18}\b"), "<ICCID>"),
+    (re.compile(r"\b([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}\b"), "<MAC>"),
+    (re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+"), "<EMAIL>"),
+    (re.compile(r"(?<![\w.:\[])\+\d[\d -]{8,14}\d(?![\w.])"), "<PHONE>"),
+    (re.compile(r"(?<![\w.:\[\]])0?[6-9]\d{9}(?![\w.])"), "<PHONE>"),
+    (re.compile(r"((?:ro\.(?:boot\.)?serialno|serial)\]?\s*[:=]\s*\[?)[\w-]+", re.I), r"\1<SERIAL>"),
+    (re.compile(r"(\b(?:lat|lon|latitude|longitude)\s*[=:]\s*)-?\d+\.\d+", re.I), r"\1<GEO>"),
+]
+
+
+def scrub(text: str, extra: list[str] = ()) -> str:
+    """Remove identifiers before a fixture leaves the machine: IMEI, ICCID, MAC, email, phone
+    numbers, serials, coordinates, plus literal strings given (the lab serial)."""
+    for s in extra:
+        if s:
+            text = text.replace(s, "<SERIAL>")
+    for pat, rep in _SCRUB:
+        text = pat.sub(rep, text)
+    return text
+
+
+def propose(req: dict, fixtures: dict[str, str], new_sources: dict[str, str] | None = None,
+            serials: list[str] = ()) -> dict:
+    """Write a proposed requirement + scrubbed fixtures + a pull-request body.
+
+    req: the requirement document (status becomes 'proposed'; found.symptom/platform required).
+    fixtures: {name.txt: raw text}; scrubbed into tests/fixtures/coverage/<id>/.
+    new_sources: {key: url-or-path} added to coverage/sources.json.
+    The checks must already exist: add the detector or guided test and its test in the same
+    change (docs/coverage.md)."""
+    rid = req.get("id", "")
+    if rid in REQS:
+        raise RLError(f"{rid} exists: extend its proofs or indicators in that file instead")
+    sources = {**SOURCES, **(new_sources or {})}
+    fx_dir = ROOT / "tests" / "fixtures" / "coverage" / rid
+    found = dict(req.get("found") or {})
+    found.setdefault("date", now()[:10])
+    for name in fixtures:
+        if not re.fullmatch(r"[\w.-]+\.txt", name):
+            raise RLError("fixture names: letters, digits, . _ - and .txt")
+    found["fixtures"] = [str((fx_dir / n).relative_to(ROOT)) for n in fixtures]
+    doc = {**req, "status": "proposed", "found": found}
+    fx_dir.mkdir(parents=True, exist_ok=True)
+    for name, text in fixtures.items():
+        (fx_dir / name).write_text(scrub(text, serials))
+    try:
+        validate(doc, sources)
+    except RLError:
+        for name in fixtures:
+            (fx_dir / name).unlink(missing_ok=True)
+        raise
+    if new_sources:
+        (COV / "sources.json").write_text(json.dumps(sources, indent=2, ensure_ascii=False) + "\n")
+    p = COV / "requirements" / f"{rid}.json"
+    p.write_text(json.dumps(doc, indent=2, ensure_ascii=False) + "\n")
+    from .common import WORK
+    pr = WORK / "proposals" / f"{rid}.md"
+    pr.parent.mkdir(parents=True, exist_ok=True)
+    pr.write_text(pr_body(doc, sources))
+    return {"requirement": str(p.relative_to(ROOT)), "fixtures": found["fixtures"], "pr_body": str(pr),
+            "next": "run the tests, commit requirement + detector + test + fixtures together, then "
+                    "open the pull request with pr_body (a human step unless told otherwise)"}
+
+
+def pr_body(doc: dict, sources: dict) -> str:
+    f = doc.get("found") or {}
+    lines = [f"# Coverage: {doc['id']}", "",
+             f"**Requirement ({doc['level']}):** {doc['requirement']}", "",
+             f"**Symptom:** {f.get('symptom', '-')}", "",
+             f"**Platform facts:** `{json.dumps(f.get('platform'))}`", "",
+             "**Sources:**"] + [f"- {s}: {sources.get(s, '?')}" for s in doc["sources"]] + [
+             "", "**Proofs** (all of any one set proves it):"] + [f"- {' + '.join(p)}" for p in doc["proofs"]] + [
+             "", f"**Indicators:** {', '.join(doc['indicators']) or '-'}", "",
+             f"**On failure:** {doc['on_fail']}", "",
+             "**Fixtures (scrubbed):**"] + [f"- `{x}`" for x in f.get("fixtures", [])] + [
+             "", "## Checklist",
+             "- [ ] the new check fails on the fixture (before the fix) and passes on stock output",
+             "- [ ] keyed on shared facts (SoC, HAL, vendor API), not a model (AGENTS.md, Generalise first)",
+             "- [ ] fixtures scrubbed (no IMEI, serial, MAC, phone number, email, location)",
+             "- [ ] `python3 -m unittest discover -s tests -t .` passes",
+             "- [ ] `./rl coverage report` shows no requirement lost"]
+    return "\n".join(lines) + "\n"
+
+
+def accept(rid: str) -> dict:
+    p = COV / "requirements" / f"{rid}.json"
+    d = json.loads(p.read_text())
+    d["status"] = "accepted"
+    validate(d)
+    p.write_text(json.dumps(d, indent=2, ensure_ascii=False) + "\n")
+    return {"accepted": rid}
+
+
+def report() -> dict:
+    """Compression view: human interactions the map needs at worst vs when automatic proofs pass."""
+    from . import guided
+    worst, best, auto_only = set(), set(), []
+    for rid, r in REQS.items():
+        g_sets = [[c for c in p if c in guided.BY_ID] for p in r["proofs"]]
+        for s in g_sets:
+            worst |= set(s)
+        if any(not s for s in g_sets):
+            auto_only.append(rid)
+        else:
+            best |= set(min(g_sets, key=len))
+    sessions = lambda ids: len({guided.BY_ID[i].get("session", i) for i in ids})
+    used = {c for r in REQS.values() for c in [x for p in r["proofs"] for x in p] + r["indicators"]}
+    return {"requirements": len(REQS),
+            "proposed": sorted(k for k, v in REQS.items() if v["status"] == "proposed"),
+            "provable_without_a_human": len(auto_only),
+            "guided_tests_worst_case": len(worst), "guided_sessions_worst_case": sessions(worst),
+            "guided_sessions_if_automatic_proofs_pass": sessions(best),
+            "guided_tests_if_automatic_proofs_pass": len(best),
+            "unused_checks": sorted(c for c in known_checks() - used if not c.startswith("sig:"))}

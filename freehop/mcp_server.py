@@ -121,17 +121,22 @@ def build(profile: str) -> MCPServer:
 
     @srv.tool()
     async def guided_next(job: str, label: str | None = None) -> dict[str, Any]:
-        """The next human-in-the-loop test (one at a time; checks adb can decide are recorded
-        automatically). Show the human `steps` and `passes`, then guided_record. label defaults
-        to the current candidate, or stock before any candidate."""
+        """The next guided session: tests sharing one setup, only those that can still prove an
+        unproven requirement (adb-decidable ones are recorded automatically). Show the human
+        `setup` and each test's `steps` and `passes`, then guided_record the whole session."""
         return await _call(stages.guided_next, job, label)
 
     @srv.tool()
-    async def guided_record(job: str, test_id: str, result: str, note: str = "",
-                            label: str | None = None) -> dict[str, Any]:
-        """Record pass | fail | na | skip for a guided test (a fail needs a note of what the human
-        saw or heard). Returns the next test."""
-        return await _call(stages.guided_record, job, test_id, result, note, label)
+    async def guided_record(job: str, results: dict[str, Any], label: str | None = None) -> dict[str, Any]:
+        """Record a whole session: {test_id: "pass"|"na"|"skip"} or {test_id: {"result": "fail",
+        "note": "what the human saw or heard"}}. Returns the next session."""
+        return await _call(stages.guided_record, job, results, label)
+
+    @srv.tool()
+    async def coverage_status(job: str, label: str | None = None) -> dict[str, Any]:
+        """The guarantee: requirements proven / regressed (with the lead to follow) / unproven
+        (with the cheapest checks that would prove them)."""
+        return await _call(stages.coverage_status, job, label)
 
     @srv.tool()
     async def soak_start(job: str) -> dict[str, Any]:
@@ -192,6 +197,25 @@ def build(profile: str) -> MCPServer:
             stock values (from the latest diff). Then change(add_overlays) + prepare."""
             from .overlay import stock_value_overlays as svo
             return await _call(svo, device, None)
+
+        @srv.tool()
+        async def propose_coverage(requirement: dict[str, Any], fixtures: dict[str, str],
+                                   new_sources: dict[str, str] | None = None) -> dict[str, Any]:
+            """Grow the coverage map from a regression no check caught: a requirement document
+            (id, requirement, level, sources, proofs, indicators, on_fail, found{symptom,
+            platform}), fixtures {name.txt: path under work/ of the real output}. Fixtures are
+            scrubbed of identifiers. The checks must exist (add detector + test first).
+            Writes a PR body (docs/coverage.md)."""
+            from . import coverage
+            from .common import LAB, ROOT, WORK, jload
+            texts = {}
+            for name, path in fixtures.items():
+                p = (ROOT / path).resolve()
+                if not str(p).startswith(str(WORK.resolve())):
+                    return {"error": "fixtures come from work/ (raw snapshots and logs)", "exit_code": 2}
+                texts[name] = p.read_text(errors="replace")
+            serials = [d.get("serial", "") for d in jload(LAB / "devices.json", default={}).get("devices", [])]
+            return await _call(coverage.propose, requirement, texts, new_sources, serials)
 
         @srv.tool()
         async def search_refs(query: str, max_hits: int = 20) -> dict[str, Any]:

@@ -1,0 +1,18 @@
+{
+  "id": "selinux",
+  "requirement": "SELinux enforcing, no new denials",
+  "level": "MUST",
+  "sources": [
+    "LOS"
+  ],
+  "proofs": [
+    [
+      "avc_denials",
+      "selinux"
+    ]
+  ],
+  "indicators": [],
+  "on_fail": "Permissive or new denials: avc_denials names the types; a sepolicy fix, never permissive.",
+  "status": "accepted",
+  "found": null
+}

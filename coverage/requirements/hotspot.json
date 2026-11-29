@@ -1,0 +1,19 @@
+{
+  "id": "hotspot",
+  "requirement": "Wi-Fi hotspot",
+  "level": "MUST",
+  "sources": [
+    "LOS"
+  ],
+  "proofs": [
+    [
+      "NET-02"
+    ]
+  ],
+  "indicators": [
+    "tetherable"
+  ],
+  "on_fail": "Hotspot: config_tether_* overlays (resource_values) and the tethering module.",
+  "status": "accepted",
+  "found": null
+}

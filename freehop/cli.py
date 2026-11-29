@@ -113,12 +113,19 @@ def main(argv: list[str] | None = None) -> int:
     g = sub.add_parser("guided", help="human-in-the-loop tests, one at a time")
     gs = g.add_subparsers(dest="gcmd", required=True)
     x = gs.add_parser("next"); x.add_argument("job"); x.add_argument("--label")
-    x = gs.add_parser("record"); x.add_argument("job"); x.add_argument("test")
-    x.add_argument("result", choices=["pass", "fail", "na", "skip"]); x.add_argument("--note", default="")
-    x.add_argument("--label")
+    x = gs.add_parser("record", help="record one test (or several: TEST=RESULT ...)")
+    x.add_argument("job"); x.add_argument("results", nargs="+", help="AUD-02=pass TEL-03=fail ...")
+    x.add_argument("--note", default="", help="note for the failures"); x.add_argument("--label")
     x = gs.add_parser("start-soak"); x.add_argument("job")
     x = gs.add_parser("finish-soak"); x.add_argument("job"); x.add_argument("--label")
     gs.add_parser("list", help="every guided test and the requirement map")
+    c = sub.add_parser("coverage", help="the coverage map: status, report, propose, accept")
+    cs = c.add_subparsers(dest="ccmd", required=True)
+    x = cs.add_parser("status"); x.add_argument("job"); x.add_argument("--label")
+    cs.add_parser("report", help="compression view and unused checks")
+    x = cs.add_parser("propose", help="new requirement from a JSON file (docs/coverage.md)")
+    x.add_argument("file"); x.add_argument("--device", help="scrub this device's serial from fixtures")
+    x = cs.add_parser("accept"); x.add_argument("id")
     t = sub.add_parser("tools", help="fetch verified external tools into tools/vendor/")
     ts = t.add_subparsers(dest="tcmd", required=True)
     ts.add_parser("list")
@@ -262,7 +269,11 @@ def _dispatch(a) -> int:
         if a.gcmd == "next":
             emit(stages.guided_next(a.job, a.label))
         elif a.gcmd == "record":
-            emit(stages.guided_record(a.job, a.test, a.result, a.note, a.label))
+            res = {}
+            for item in a.results:
+                tid, _, r = item.partition("=")
+                res[tid] = {"result": r, "note": a.note if r == "fail" else ""}
+            emit(stages.guided_record(a.job, res, a.label))
         elif a.gcmd == "start-soak":
             emit(stages.soak_start(a.job))
         elif a.gcmd == "finish-soak":
@@ -272,6 +283,22 @@ def _dispatch(a) -> int:
             emit({"tests": [{k: t[k] for k in ("id", "area", "title")} for t in guided.TESTS],
                   "requirements": {k: {"text": v[0], "level": v[1], "checks": v[3]}
                                    for k, v in coverage.REQUIREMENTS.items()}})
+        return EXIT_OK
+    if a.cmd == "coverage":
+        from . import coverage, stages
+        if a.ccmd == "status":
+            emit(stages.coverage_status(a.job, a.label))
+        elif a.ccmd == "report":
+            emit(coverage.report())
+        elif a.ccmd == "accept":
+            emit(coverage.accept(a.id))
+        else:
+            import json as _j
+            spec = _j.loads(Path(a.file).read_text())
+            fx = {n: Path(p).read_text(errors="replace") for n, p in spec.pop("fixtures", {}).items()}
+            from .common import lab_device
+            serials = [lab_device(a.device)["serial"]] if a.device else []
+            emit(coverage.propose(spec["requirement"], fx, spec.get("new_sources"), serials))
         return EXIT_OK
     if a.cmd == "tools":
         from . import tools

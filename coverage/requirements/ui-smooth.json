@@ -1,0 +1,26 @@
+{
+  "id": "ui-smooth",
+  "requirement": "UI as smooth as stock (composition, missed frames)",
+  "level": "MUST",
+  "sources": [
+    "A04E-SESSION",
+    "XDA-PHH-BUGS"
+  ],
+  "proofs": [
+    [
+      "client_composition_active",
+      "sf_gpu_missed_delta",
+      "sf_hwc_missed_delta",
+      "ui_janky_pct_settings",
+      "ui_janky_pct_shade",
+      "ui_p90_ms_settings",
+      "ui_p90_ms_shade"
+    ]
+  ],
+  "indicators": [
+    "client_composition"
+  ],
+  "on_fail": "Stutter: composition type, missed GPU frames, composer HAL version; catalog \u00a71d backpressure props (A04e: GL backpressure made it worse).",
+  "status": "accepted",
+  "found": null
+}

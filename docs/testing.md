@@ -9,16 +9,16 @@ The verdict comes from the same checks run on the stock phone and on every candi
 | Active probes | `probes.py` | tool | short, reversible actions: the UI workload (janky %, p90, missed GPU/HWC frames), a Wi-Fi scan with bands, Bluetooth and NFC switch-on, camera open, hardware encoder, vibrator |
 | Guided tests | `guided.py` | human + tool | calls, SMS, audio paths, camera lenses, GPS outdoors, NFC tap, MTP, tethering, fingerprint, sleep on battery, and more; only for hardware stock has |
 
-`coverage.py` maps every requirement to the checks that catch it, with sources: the LineageOS device support requirements, the phh/TrebleDroid wiki and issues, XDA threads, and the first A04e session. `tests/test_coverage` fails if any requirement has no check or any check serves no requirement.
+The coverage map (`coverage/requirements/`, docs/coverage.md) ties every requirement to the checks that prove it, with sources: the LineageOS device support requirements, the phh/TrebleDroid wiki and issues, XDA threads, and the first A04e session. Automatic proofs come first, so guided tests are asked only for requirements nothing automatic proved.
 
 ## Running it
 
 - `capture_baseline` takes two stock snapshots, passive and active. Behaviour facts (jank, missed frames, new denials or crashes, boot time) keep the worse of the two runs, and the stability check judges only the structural facts. `./rl snapshot <id> --label x --passive` skips the probes.
 - The guided tests on stock are **optional but recommended**: `guided_next` with the stock label. A candidate failure counts as a regression unless the same test failed (or was `na`) on stock.
-- `evaluate` runs the passive and active layers and reports how many guided tests are pending.
-- After the structural diff passes, run `guided_next` until it returns no next test. It gives **one test at a time**, and tests adb can decide are recorded automatically (SIM slots, emergency numbers, Wi-Fi validated, status bar frames, encryption, SD card, system-level crashes). Show the human `steps` and `passes`, then record it with `guided_record`. A fail needs a note saying what the human saw or heard.
+- `evaluate` runs the passive and active layers and returns the coverage status: what's proven, what regressed (with its lead) and what still needs a guided session.
+- After the structural diff passes, run `guided_next` until it returns no next session. It gives **one session at a time**: tests that share a setup (one call covers earpiece, speaker, proximity and the outgoing call). Only tests that can still prove an unproven requirement are included. Tests adb can decide are recorded automatically, and a test whose prerequisite failed is recorded as `blocked`. Show the human the `setup` and each test's `steps` and `passes`, then record the whole session with `guided_record`. A fail needs a note saying what the human saw or heard.
 - PWR-01 (deep sleep): `soak_start`, then the phone sits on battery with the screen off for at least an hour, then `soak_finish`. It reads the screen-off awake share from batterystats. USB keeps many phones awake, so this can't run plugged in.
-- `finish` refuses while guided tests regress.
+- `coverage_status` is the verdict. `finish` refuses while the guarantee isn't met.
 
 ## Safety rules for probes and tests
 

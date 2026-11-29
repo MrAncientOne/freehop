@@ -1,0 +1,17 @@
+{
+  "id": "gpu-renderer",
+  "requirement": "GPU driver in use as on stock",
+  "level": "SHOULD",
+  "sources": [
+    "A04E-SESSION"
+  ],
+  "proofs": [
+    [
+      "gles_renderer"
+    ]
+  ],
+  "indicators": [],
+  "on_fail": "A different GLES renderer means a different GPU driver is loaded: check vendor EGL libs and linker signatures.",
+  "status": "accepted",
+  "found": null
+}

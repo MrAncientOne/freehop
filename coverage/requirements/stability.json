@@ -1,0 +1,23 @@
+{
+  "id": "stability",
+  "requirement": "No screen-of-death, no crash loops, vendor services stay up",
+  "level": "MUST",
+  "sources": [
+    "LOS",
+    "TD-237"
+  ],
+  "proofs": [
+    [
+      "STB-02"
+    ]
+  ],
+  "indicators": [
+    "crashing_processes",
+    "dropbox_crashes",
+    "init_services",
+    "hals"
+  ],
+  "on_fail": "Crashes: crashing_processes, dropbox_crashes, init_services not running; investigate the first one.",
+  "status": "accepted",
+  "found": null
+}

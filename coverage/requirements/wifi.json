@@ -1,0 +1,26 @@
+{
+  "id": "wifi",
+  "requirement": "Wi-Fi works with internet, same bands",
+  "level": "MUST",
+  "sources": [
+    "LOS",
+    "PHH-WIKI"
+  ],
+  "proofs": [
+    [
+      "validated_transports",
+      "wifi_bands_seen",
+      "wifi_scan_count"
+    ],
+    [
+      "NET-01"
+    ]
+  ],
+  "indicators": [
+    "wifi_enabled",
+    "wifi_enable_ok"
+  ],
+  "on_fail": "No internet or missing band: restricted_networking_mode (phh wiki), Wi-Fi 5 GHz overlay (catalog \u00a71f).",
+  "status": "accepted",
+  "found": null
+}

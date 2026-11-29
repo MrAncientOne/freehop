@@ -1,0 +1,20 @@
+{
+  "LOS": "https://raw.githubusercontent.com/LineageOS/charter/main/device-support-requirements.md",
+  "PHH-WIKI": "https://github.com/phhusson/treble_experimentations/wiki/Common-Issues-and-fixes",
+  "TD-200": "https://github.com/TrebleDroid/treble_experimentations/issues/200",
+  "TD-240": "https://github.com/TrebleDroid/treble_experimentations/issues/240",
+  "TD-235": "https://github.com/TrebleDroid/treble_experimentations/issues/235",
+  "TD-225": "https://github.com/TrebleDroid/treble_experimentations/issues/225",
+  "TD-228": "https://github.com/TrebleDroid/treble_experimentations/issues/228",
+  "TD-237": "https://github.com/TrebleDroid/treble_experimentations/issues/237",
+  "TD-239": "https://github.com/TrebleDroid/treble_experimentations/issues/239",
+  "TD-218": "https://github.com/TrebleDroid/treble_experimentations/issues/218",
+  "TD-233": "https://github.com/TrebleDroid/treble_experimentations/issues/233",
+  "TD-234": "https://github.com/TrebleDroid/treble_experimentations/issues/234",
+  "XDA-A04E": "https://xdaforums.com/t/custom-recovery-gsi-how-to-install-twrp-and-gsis-in-the-a04e.4640124/",
+  "XDA-PHH-BUGS": "https://xdaforums.com/t/current-bugs-on-phh-gsi-roms.4657986/",
+  "XDA-SIM": "https://xdaforums.com/t/sim-and-service-issues-on-most-gsi-roms.4609741/",
+  "A04E-SESSION": "notes: first A04e session 2026-11-29 (display insets, call audio, KeyMint SPL, UI jank)",
+  "CATALOG": "research/gsi-quirk-catalog.md",
+  "SUSPEND": "https://github.com/ndoo/sonim-xp8-gsi/issues/41"
+}

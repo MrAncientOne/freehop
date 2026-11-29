@@ -1,0 +1,25 @@
+{
+  "id": "bt",
+  "requirement": "Bluetooth works, audio stable, SystemUI stable",
+  "level": "MUST",
+  "sources": [
+    "LOS",
+    "PHH-WIKI",
+    "TD-228"
+  ],
+  "proofs": [
+    [
+      "NET-05",
+      "NET-06"
+    ]
+  ],
+  "indicators": [
+    "bluetooth_enabled",
+    "bt_enable_ok",
+    "bt_profiles",
+    "a2dp_offload_disabled"
+  ],
+  "on_fail": "Bluetooth: sysbta HAL and A2DP offload (catalog \u00a71e); SystemUI media recommendations crash (phh wiki).",
+  "status": "accepted",
+  "found": null
+}

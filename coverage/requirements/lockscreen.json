@@ -1,0 +1,17 @@
+{
+  "id": "lockscreen",
+  "requirement": "Screen lock set, survives reboot",
+  "level": "MUST",
+  "sources": [
+    "TD-218"
+  ],
+  "proofs": [
+    [
+      "SEC-01"
+    ]
+  ],
+  "indicators": [],
+  "on_fail": "Lock not kept after reboot: keystore and gatekeeper HALs; TrebleDroid #218.",
+  "status": "accepted",
+  "found": null
+}

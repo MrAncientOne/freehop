@@ -1,0 +1,20 @@
+{
+  "id": "gps",
+  "requirement": "GPS where stock had it",
+  "level": "MUST",
+  "sources": [
+    "LOS"
+  ],
+  "proofs": [
+    [
+      "NET-09"
+    ]
+  ],
+  "indicators": [
+    "location_providers",
+    "gnss_hardware"
+  ],
+  "on_fail": "GPS: GNSS HAL in hals, location_providers; MTK agps config.",
+  "status": "accepted",
+  "found": null
+}

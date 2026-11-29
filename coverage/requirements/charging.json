@@ -1,0 +1,19 @@
+{
+  "id": "charging",
+  "requirement": "Charging, offline charging",
+  "level": "MUST",
+  "sources": [
+    "CATALOG"
+  ],
+  "proofs": [
+    [
+      "PWR-02"
+    ]
+  ],
+  "indicators": [
+    "battery_present"
+  ],
+  "on_fail": "Charging: health HAL, offline charger (catalog \u00a71g).",
+  "status": "accepted",
+  "found": null
+}

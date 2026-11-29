@@ -12,7 +12,7 @@ import re
 
 from .common import RLError, device_dir, jdump, jload, now
 
-RESULTS = {"pass", "fail", "na", "skip"}
+RESULTS = {"pass", "fail", "na", "skip", "blocked"}
 
 
 def _has(facts: dict, key: str, item: str | None = None) -> bool:
@@ -249,6 +249,33 @@ TESTS: list[dict] = [
          passes="Smooth playback with sound; no green frames."),
 ]
 
+# Sessions: tests that share one setup are asked together (one call covers earpiece, speaker,
+# proximity and microphone), so a human does a dozen short sessions, not fifty separate steps.
+SESSIONS = {
+    "call": ("Make one call to a second phone (not an emergency number)",
+             ["TEL-02", "AUD-02", "AUD-03", "SNS-01", "TEL-07"]),
+    "incoming": ("Have a second phone call and message this one", ["TEL-03", "AUD-08", "TEL-04", "TEL-05"]),
+    "local-audio": ("Sound, buttons and vibration on the phone itself",
+                    ["AUD-01", "AUD-04", "AUD-06", "AUD-07", "KEY-01", "SNS-04"]),
+    "camera": ("Camera app session", ["CAM-01", "CAM-02", "CAM-03", "CAM-04", "AUD-05", "CAM-05"]),
+    "bluetooth": ("With Bluetooth headphones or a speaker", ["NET-05", "NET-06", "NET-07"]),
+    "network": ("Wi-Fi, mobile data and SIMs", ["NET-01", "TEL-06", "NET-02", "TEL-08", "TEL-09", "TEL-01", "TEL-10"]),
+    "pc": ("With the phone plugged into the PC", ["NET-03", "NET-04"]),
+    "display": ("Screen, sensors and touch", ["DSP-01", "DSP-02", "DSP-03", "DSP-04", "DSP-05", "DSP-06",
+                                              "SNS-02", "SNS-03"]),
+    "security": ("Lock screen and fingerprint", ["SEC-01", "SEC-02", "SEC-03"]),
+    "outdoors": ("Outdoors with a clear sky", ["NET-09"]),
+    "power": ("Battery and charging", ["PWR-02", "PWR-01"]),
+    "daily": ("Reboots, storage, NFC, video and a day of use", ["STB-01", "STO-01", "NET-08", "MED-01", "STB-02"]),
+}
+# A test that depends on another is not asked when that one failed: the root cause is reported.
+REQUIRES = {"AUD-02": ["TEL-02"], "AUD-03": ["TEL-02"], "SNS-01": ["TEL-02"], "TEL-07": ["TEL-02"],
+            "NET-06": ["NET-05", "TEL-02"], "CAM-03": ["CAM-01"], "AUD-05": ["CAM-01"],
+            "CAM-05": ["CAM-01"], "NET-04": ["NET-03"], "TEL-08": ["NET-01"]}
+for _name, (_title, _ids) in SESSIONS.items():
+    for _i in _ids:
+        next(t for t in TESTS if t["id"] == _i)["session"] = _name
+
 BY_ID = {t["id"]: t for t in TESTS}
 
 
@@ -348,24 +375,46 @@ def record(device: str, label: str, test_id: str, result: str, note: str = "",
 
 
 def next_test(device: str, label: str, stock_facts: dict, cand_facts: dict | None = None,
-              baseline_label: str | None = None) -> dict:
-    """The next pending test for this label: auto-decided ones are recorded on the way."""
+              baseline_label: str | None = None, needed: set[str] | None = None) -> dict:
+    """The next session for this label. Auto-decidable tests are recorded on the way, tests whose
+    prerequisite failed are recorded as blocked, and when `needed` is given (from the coverage
+    map) only tests that can still prove an unproven requirement are asked."""
     done = results(device, label)
     base = results(device, baseline_label) if baseline_label else {}
+    plan_ = plan(stock_facts)
     pending = []
-    for t in plan(stock_facts):
-        if t["id"] in done:
+    for t in plan_:
+        tid = t["id"]
+        if tid in done:
             continue
-        if baseline_label and base.get(t["id"], {}).get("result") in ("na", "skip", "fail"):
+        if baseline_label and base.get(tid, {}).get("result") in ("na", "skip", "fail"):
             continue   # not working on stock either: not a regression to chase
         if cand_facts is not None and t.get("auto"):
             v = auto_verdict(t["auto"], stock_facts, cand_facts)
             if v:
-                record(device, label, t["id"], v[0], f"auto: {v[1]}", "facts")
+                record(device, label, tid, v[0], f"auto: {v[1]}", "facts")
+                done = results(device, label)
                 continue
+        failed_pre = [r for r in REQUIRES.get(tid, []) if done.get(r, {}).get("result") == "fail"]
+        if failed_pre:
+            record(device, label, tid, "blocked", f"not run: {', '.join(failed_pre)} failed first")
+            done = results(device, label)
+            continue
+        if needed is not None and tid not in needed:
+            continue   # an automatic proof already covers every requirement this test serves
         pending.append(t)
-    total = len(plan(stock_facts))
-    return {"pending": len(pending), "total": total, "next": pending[0] if pending else None}
+    total = len(plan_)
+    if not pending:
+        return {"pending": 0, "total": total, "next": None}
+    order = list(SESSIONS)
+    sess = min((BY_ID[t["id"]].get("session") for t in pending),
+               key=lambda x: order.index(x) if x in order else len(order))
+    ids = SESSIONS[sess][1]
+    group = sorted((t for t in pending if BY_ID[t["id"]].get("session") == sess),
+                   key=lambda t: ids.index(t["id"]))   # prerequisites first, as listed
+    return {"pending": len(pending), "total": total,
+            "next": {"session": sess, "setup": SESSIONS[sess][0] if sess else None,
+                     "tests": [{k: t[k] for k in ("id", "title", "steps", "passes")} for t in group]}}
 
 
 def compare(device: str, baseline: str, candidate: str, stock_facts: dict) -> dict:

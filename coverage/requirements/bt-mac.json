@@ -1,0 +1,17 @@
+{
+  "id": "bt-mac",
+  "requirement": "Bluetooth MAC same as stock",
+  "level": "MUST",
+  "sources": [
+    "LOS"
+  ],
+  "proofs": [
+    [
+      "bt_mac_hash"
+    ]
+  ],
+  "indicators": [],
+  "on_fail": "Bluetooth MAC from vendor provisioning; compare persist.vendor.* bt address props.",
+  "status": "accepted",
+  "found": null
+}

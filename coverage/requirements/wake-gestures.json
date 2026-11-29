@@ -1,0 +1,17 @@
+{
+  "id": "wake-gestures",
+  "requirement": "DT2W / AOD as stock",
+  "level": "SHOULD",
+  "sources": [
+    "PHH-WIKI"
+  ],
+  "proofs": [
+    [
+      "DSP-06"
+    ]
+  ],
+  "indicators": [],
+  "on_fail": "DT2W/AOD: 'Force always on display' (phh wiki).",
+  "status": "accepted",
+  "found": null
+}
