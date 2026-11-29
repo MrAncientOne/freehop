@@ -32,6 +32,15 @@ The proof of concept must be **built so it can be taken over by the deterministi
    - any bootloader lock/unlock, `avb_custom_key` or radio/bootloader partition writes
    - reading key material
    The budget is capped per session (`--max-turns`, `--max-budget-usd`) plus a wall-clock timeout.
+7. **Security direction: full capability, boundaries that assume a hostile AI** (owner, 2026-11-29). The aim is not to limit what the tools can do. The aim is for the tools to do everything a person with Odin or Heimdall could: write any partition, flash and reflash, with untested functions hidden until the owner enables them. Security assumes the AI hallucinates or is prompt-injected, and is built so that even then it can't cause lasting damage. Everything the AI writes (code, image changes) stays auditable. The planned shape:
+   - a human-owned device broker holds the phone; the AI only sends it typed requests
+   - writes are classified by reversibility, not by partition
+   - backups are taken before any write
+   - only hashed blobs with provenance are flashed
+   - a tamper-evident log the AI can't write
+   - limits on damage, and restoring a known-good state is always allowed
+
+   Today's narrower limits (rule 6, AGENTS.md Guardrails) stay in force until that boundary exists. They are temporary, not the design. Design decisions should move toward this direction, not away from it: don't add a capability limit where a boundary would do. The open decisions are still to be discussed with the owner.
 
 ## Transition path
 

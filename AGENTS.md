@@ -77,6 +77,8 @@ Do these yourself. Don't hand them to the human. Everything else is a **human st
 
 The PATH wrappers (`env.sh`) and the Claude Code hook refuse direct `fastboot flash`/`erase`/`-w`, Heimdall, Odin, formatting or wiping over `adb shell`, and raw block writes. When one refuses, the refusal is the answer: use the `./rl` path or a human step.
 
+These limits are temporary. The direction is full capability behind boundaries that assume the AI is wrong or hostile (ARCHITECTURE.md, rule 7). Until that boundary exists, the limits above hold, so don't widen them yourself. When a design choice comes up, prefer a boundary (backup, provenance, audit) over a new capability limit, and raise it with the human.
+
 No signing keys exist in this proof of concept. `work/keys/` holds only a throwaway overlay key.
 
 ## Where things live
