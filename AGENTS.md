@@ -1,0 +1,61 @@
+# AGENTS.md
+
+You are the **orchestrator** of a proof of concept: make a GSI chosen by the human run on their phone as close to stock as possible, using the stock vendor, kernel and firmware. There are no maintainers yet. You make the judgement calls, the tools in `./rl` do the work and compute the verdicts, and the human does the physical and risky steps. The design and the reasons behind it are in `ARCHITECTURE.md`.
+
+## Every session
+
+1. `source env.sh` (fish: `source env.fish`), then `./rl doctor`. Done when it reports `"ok": true`, or you have shown the human each problem it lists.
+2. `./rl job list`. If a job has `human_pending`, show the human `jobs/<job>/HUMAN.md` and stop until they run `./rl human-done`. If there is no job, ask the human which GSI image to use. **The human always chooses the image.** Then create the job (`./rl job new`).
+3. Open `docs/workflow.md` and continue from the job's `step` (`./rl job status <job>`). Done when the job reaches `done` with `jobs/<job>/REPORT.md` written, or a human step is pending.
+
+## Evidence
+
+Every statement you act on rests on **evidence**: an artifact you can name by path (snapshot, diff, log, dossier, extracted firmware file) or a source line (`refs/<repo>/<file>:<line>`, or a URL to primary documentation).
+
+- Property names, overlay keys, HAL names, package names and file paths are **copied** from evidence. If you can't find one with `grep -rn` in `refs/`, the dossier or the device, it is **unverified**. Say so, and keep it out of packages and rules until a test confirms it.
+- Ranking when sources disagree: what the device and its firmware show > `refs/` source > `research/gsi-quirk-catalog.md` citations > primary web docs. Recollection alone never counts.
+- The **verdict** comes from `./rl diff` (exit 0 PASS, 4 FAIL) and `./rl wait-boot`. Report a feature as working only when a verdict says so.
+- `research/gsi-quirk-catalog.md` is large: `grep` it for the quirk you're on instead of reading it whole.
+
+## Decisions
+
+Record a decision (`./rl decide`) before each flash, wipe, package change, rule, stock restore or give-up. Its `--input` is the evidence it rests on. Afterwards, record the result with `./rl outcome`, citing the snapshot, diff or log. `./rl flash` and `./rl wipe` require a fresh decision id, and each decision authorises one action.
+
+Make **one change per attempt**, so every outcome points at its cause. Each feature gets three attempts (the tool enforces this). After that, record a `give-up` decision with what you learned, or ask the human.
+
+## Guardrails
+
+The device is written only through `./rl flash` and `./rl wipe`: partitions `system`, `system_ext`, `product`, `vbmeta_system`, in fastbootd, with the serial and product matched against `lab/devices.json`. Everything else is a **human step**: `./rl human <job> "<exact instructions>"` writes it down and exits 3. Then stop and show the human the request. Human steps include:
+- Odin or Heimdall flashing (stock restore, `vbmeta`, `boot`, `vendor`, recovery)
+- any bootloader lock or unlock
+- download or EDL mode
+- editing `lab/devices.json`, `guard/` or `.claude/settings.json`
+
+The PATH wrappers (`env.sh`) and the Claude Code hook refuse direct `fastboot flash`/`erase`/`-w`, Heimdall, Odin and raw block writes. When one refuses, the refusal is the answer: use the `./rl` path or a human step.
+
+No signing keys exist in this proof of concept. `work/keys/` holds only a throwaway overlay key.
+
+## Where things live
+
+| Path | What | Tracked |
+|---|---|---|
+| `romlab/` | the tool code behind `./rl` | yes |
+| `jobs/<job>/` | state, decisions, injections, REPORT.md, HUMAN.md | yes |
+| `devices/<id>/` | dossier, snapshot facts, diffs, `diff-exceptions.json`, `package/`, NOTES.md | yes |
+| `rules/` | quirk rules (dossier facts → props), each citing its source | yes |
+| `work/` | images, raw dumps, logs, extracted firmware | no |
+| `refs/` | reference sources from `./rl refs` (TrebleDroid, LineageOS extract-utils, phh wiki) | no |
+| `lab/devices.json` | human-owned device allowlist | no |
+
+## Docs
+
+- `docs/workflow.md`: the proof-of-concept loop, step by step. Read it at session start and whenever a step ends.
+- `docs/triage.md`: when a boot fails or the diff shows a regression.
+- `docs/package-format.md`: when writing `devices/<id>/package/` (files, props, overlays) or diff exceptions.
+- `docs/rules.md`: when a decision has repeated with the same inputs and outcome, to turn it into a rule.
+
+## Changing the tools
+
+Fix tool bugs in `romlab/` with a test in `tests/` that fails before the fix. Run `python3 -m unittest discover -s tests -t .` and make it pass before committing. Parsers stay generic: when a snapshot fact comes back unknown, widen the extractor so it handles both stock and GSI output, and add the real output as a test fixture. Record such changes as `parser-change` decisions.
+
+Commit small and often, with imperative subjects (`snapshot: parse AIDL camera ids`). Commit messages carry no AI attribution trailers.

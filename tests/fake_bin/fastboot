@@ -1,0 +1,21 @@
+#!/usr/bin/env python3
+import json, os, sys
+p = os.environ["FAKE_STATE"]
+st = json.load(open(p))
+a = sys.argv[1:]
+if a[:1] == ["devices"]:
+    if st["mode"] == "fastbootd":
+        print(f"{st['serial']}\tfastboot")
+    sys.exit(0)
+if a[:2] == ["-s", st["serial"]]:
+    a = a[2:]
+if a[:1] == ["getvar"]:
+    v = {"is-userspace": "yes", "product": st["product"]}.get(a[1], "")
+    sys.stderr.write(f"{a[1]}: {v}\nFinished. Total time: 0.001s\n")
+    sys.exit(0)
+if a[:1] == ["flash"]:
+    st.setdefault("flashed", []).append(a[1:])
+    json.dump(st, open(p, "w"))
+    sys.stderr.write("Sending ... OKAY\nWriting ... OKAY\n")
+    sys.exit(0)
+sys.exit(1)

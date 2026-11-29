@@ -1,0 +1,12 @@
+work/
+refs/
+firmware/
+lab/devices.json
+devices/*/package/build/
+*.img
+*.img.xz
+*.zip
+*.tar
+*.tar.md5
+__pycache__/
+*.pyc

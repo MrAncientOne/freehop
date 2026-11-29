@@ -1,0 +1,70 @@
+# Triage
+
+Each entry starts from a symptom and gives the first evidence to collect plus **leads**: where the answer usually is. A lead is a place to look, not a fact. Confirm every lead in `refs/`, the dossier or the device before acting on it (AGENTS.md, Evidence).
+
+Always start with `./rl logs collect <id> --label <regression>` (or `logs boot` for boot problems), then read the `SIGNATURES.md` it writes. It's the deduplicated short list. Open the raw log only around a signature's line number.
+
+Search the references like this:
+```
+grep -rn "<prop or keyword>" refs/device_phh_treble refs/treble_app refs/treble_presets
+grep -rln "<model or codename>" refs/vendor_hardware_overlay refs/treble_experimentations.wiki
+grep -n "<keyword>" research/gsi-quirk-catalog.md
+```
+
+## No boot / boot loop
+
+- **Evidence:**
+  - the `logs boot` capture: `native_crash`, `init_service`, `vintf` and `linker` signatures from the first adb session
+  - `sys.boot.reason`
+  - whether adb ever came up
+- **Leads:**
+  - Verified boot not disabled: the phone shows a verification error or returns to download mode. This is a human step (vbmeta).
+  - Vendor/framework incompatibility: `vintf` signatures. Compare the image's Android version with the dossier's vendor API level (research catalog §1i).
+  - Userdata from a different system: wipe (decision first).
+  - Keystore/SPL mismatch: `keystore` signatures (catalog §1h, `fixSPL`).
+- **Done when** the cause is named with a log line, or three attempts are used.
+
+## Telephony / data lost (`voice_reg`, `data_reg`)
+
+- **Evidence:** `logs collect`, then the `service_missing` and `hal_died` signatures for radio. Also: are the dossier's radio HALs present in the candidate's `hals`?
+- **Leads:** the catalog's §1a telephony rows. OEM radio extensions (Samsung `ISehRadio`) need TrebleDroid framework support, so check the image type.
+
+## IMS / VoLTE lost (`ims_registered`, `android.hardware.telephony.ims`)
+
+- **Evidence:**
+  - the dossier `candidates.ims` (which IMS APK stock uses, and its cert)
+  - the candidate's IMS HAL instances
+  - `ims` and `permission` signatures
+- **Leads:**
+  - catalog §1a for the SoC (MediaTek: TrebleDroid's MTK IMS path)
+  - the IMS app is system-side: carry the user's own APK through `firmware:` in the package
+  - a platform-signature requirement is a framework patch (catalog §0/§1a trusted-cert) and a wall for data-only images
+- Disabling 2G without working IMS breaks calls. Leave that for after IMS works.
+
+## Camera lenses missing (`camera_ids`, `camera_count`)
+
+- **Evidence:** the camera dump in raw snapshots (stock vs candidate), and `camera` signatures.
+- **Leads:**
+  - `SYSTEM_CAMERA` permission for the camera app (catalog §1b)
+  - vendor HALs that hide aux lenses on GSIs (catalog §1b: `vendor.gsi.test`, `ro.vendor.gsi.build.flavor`, OEM package checks)
+  - the OEM camera app as a carried blob under its original package name
+
+## Audio devices missing (`audio_devices`)
+
+- **Leads:** audio policy config differences (catalog §1e), TrebleDroid's `sysbta` for Bluetooth audio, `persist.sys.phh.*` audio props (grep `refs/device_phh_treble`).
+
+## Display (`display_modes`, `hdr_types`), brightness
+
+- **Leads:** brightness and cutout overlay keys (catalog §0, the most-overlaid keys). Existing overlays for the same vendor fingerprint: `grep -rl` the fingerprint glob in `refs/vendor_hardware_overlay`.
+
+## Sensors, fingerprint, vibrator
+
+- **Leads:** catalog §1c/§1g rows for the OEM. Samsung sensor and fingerprint quirks are framework patches (TrebleDroid props like `persist.sys.phh.samsung_sensors`, `persist.sys.phh.fod.samsung`), so they work only on TrebleDroid-type images.
+
+## SELinux denials
+
+Record them, then find the mismatch they point at: a vendor service with no matching system policy. Adding allow rules or permissive domains is outside this tool's reach by design. When a denial blocks a feature, the feature is a wall for this image, and the evidence goes in the report.
+
+## When nothing in the logs explains it
+
+Diff the raw snapshot file for that fact (`work/snapshots/<id>/<label>-*/<key>.txt`) between stock and candidate, and compare the dossier's files for that subsystem with what the image ships. Write down what you checked, even when it found nothing. The next session reads it.

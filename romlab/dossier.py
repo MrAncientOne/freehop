@@ -1,0 +1,231 @@
+"""Firmware intake: unpack stock firmware into partition trees, then build devices/<id>/dossier.json.
+
+Extraction layout: work/firmware/<id>/extracted/<partition>/... (the partition's root).
+The dossier holds facts only (paths, props, HAL names, certificate digests), never OEM binaries.
+"""
+from __future__ import annotations
+
+import hashlib
+import re
+import shutil
+import tarfile
+import xml.etree.ElementTree as ET
+import zipfile
+from pathlib import Path
+
+from .common import WORK, RLError, device_dir, jdump, need_tool, now, real_tool, run
+from .image import detect_fs, erofs_extract, prepare_raw
+
+PARTS = ["system", "system_ext", "product", "vendor", "odm", "vendor_dlkm", "odm_dlkm"]
+PROP_FILES = ["build.prop", "etc/build.prop", "system/build.prop", "default.prop"]
+
+
+def extract(device_id: str, firmware: Path) -> dict:
+    """Unpack a stock firmware archive or directory of images. Samsung: the AP_*.tar.md5."""
+    base = WORK / "firmware" / device_id
+    imgs = base / "images"
+    imgs.mkdir(parents=True, exist_ok=True)
+    found = _collect_images(firmware, imgs)
+    super_img = found.get("super")
+    if super_img:
+        raw = prepare_raw(super_img, imgs / "super-raw")
+        lpunpack = need_tool("lpunpack", "Install android-tools (provides lpunpack).")
+        run([lpunpack, str(raw), str(imgs)], check=True, timeout=3600)
+        for p in imgs.glob("*.img"):
+            name = re.sub(r"_[ab]$", "", p.stem)
+            if name in PARTS:
+                found[name] = p
+    trees = {}
+    for part in PARTS:
+        if part not in found:
+            continue
+        raw = prepare_raw(found[part], imgs / f"{part}-raw")
+        out = base / "extracted" / part
+        if out.exists():
+            shutil.rmtree(out)
+        fs = detect_fs(raw)
+        if fs == "ext4":
+            exe = need_tool("debugfs")
+            out.mkdir(parents=True)
+            run([exe, "-R", f"rdump / {out}", str(raw)], check=True, timeout=3600)
+        elif fs == "erofs":
+            erofs_extract(raw, out)
+        else:
+            trees[part] = f"skipped: filesystem {fs}"
+            continue
+        trees[part] = str(out)
+    if not any(not str(v).startswith("skipped") for v in trees.values()):
+        raise RLError(f"no partitions extracted from {firmware}; found images: {sorted(found)}")
+    return {"device": device_id, "images": {k: str(v) for k, v in found.items()}, "trees": trees}
+
+
+def _collect_images(src: Path, dest: Path) -> dict[str, Path]:
+    found: dict[str, Path] = {}
+    if src.is_dir():
+        for p in src.rglob("*"):
+            if p.is_file():
+                _maybe_add(p, dest, found)
+        return found
+    if src.suffix == ".zip":
+        with zipfile.ZipFile(src) as z:
+            z.extractall(dest / "zip")
+        return _collect_images(dest / "zip", dest)
+    if src.name.endswith((".tar", ".tar.md5")):
+        with tarfile.open(src) as t:
+            _safe_extract(t, dest / "tar")
+        return _collect_images(dest / "tar", dest)
+    _maybe_add(src, dest, found)
+    return found
+
+
+def _safe_extract(t: tarfile.TarFile, out: Path) -> None:
+    try:
+        t.extractall(out, filter="data")
+    except TypeError:  # Python without tarfile filters
+        for m in t.getmembers():
+            if m.name.startswith("/") or ".." in Path(m.name).parts or not (m.isfile() or m.isdir()):
+                raise RLError(f"refusing unsafe tar member: {m.name}")
+        t.extractall(out)
+
+
+def _maybe_add(p: Path, dest: Path, found: dict) -> None:
+    name = p.name
+    if name.endswith((".tar", ".tar.md5")):
+        found.update(_collect_images(p, dest / p.stem))
+        return
+    if name.endswith(".lz4"):
+        lz4 = need_tool("lz4", "Install lz4.")
+        out = dest / name[:-4]
+        run([lz4, "-d", "-f", str(p), str(out)], check=True, timeout=3600)
+        p, name = out, out.name
+    m = re.match(r"^([a-z_]+?)(?:_[ab])?\.img(?:\.ext4)?$", name)
+    if m and (m.group(1) in PARTS or m.group(1) == "super"):
+        found[m.group(1)] = p
+
+
+# ---- dossier --------------------------------------------------------------------
+
+def _props(tree: Path) -> dict[str, str]:
+    props = {}
+    for rel in PROP_FILES:
+        f = tree / rel
+        if f.is_file():
+            for line in f.read_text(errors="replace").splitlines():
+                line = line.strip()
+                if line and not line.startswith("#") and "=" in line:
+                    k, v = line.split("=", 1)
+                    props.setdefault(k.strip(), v.strip())
+    return props
+
+
+def _vintf(tree: Path) -> tuple[list[str], dict]:
+    hals, meta = set(), {}
+    files = list((tree / "etc" / "vintf").glob("manifest*.xml")) + \
+        list((tree / "etc" / "vintf" / "manifest").glob("*.xml"))
+    for f in files:
+        try:
+            root = ET.parse(f).getroot()
+        except ET.ParseError:
+            continue
+        if root.get("target-level"):
+            meta["target-level"] = root.get("target-level")
+        for hal in root.iter("hal"):
+            name = (hal.findtext("name") or "").strip()
+            fmt = hal.get("format", "hidl")
+            for fq in hal.iter("fqname"):
+                txt = (fq.text or "").strip()
+                if fmt == "aidl":
+                    hals.add(f"{name}.{txt}")
+                else:
+                    ver = (hal.findtext("version") or "").strip()
+                    hals.add(f"{name}@{txt}" if "@" in txt else f"{name}@{ver}::{txt}")
+            for itf in hal.iter("interface"):
+                iname = (itf.findtext("name") or "").strip()
+                for inst in itf.iter("instance"):
+                    i = (inst.text or "").strip()
+                    if fmt == "aidl":
+                        hals.add(f"{name}.{iname}/{i}")
+                    else:
+                        ver = (hal.findtext("version") or "").strip()
+                        hals.add(f"{name}@{ver}::{iname}/{i}")
+    return sorted(hals), meta
+
+
+def _cert_digest(apk: Path) -> str:
+    """sha256 of the v1 signing certificate, or a marker when only v2/v3 is present."""
+    try:
+        with zipfile.ZipFile(apk) as z:
+            sigs = [n for n in z.namelist() if re.match(r"META-INF/[^/]+\.(RSA|DSA|EC)$", n)]
+            if not sigs:
+                return "unknown:no-v1-signature (use apksigner verify --print-certs)"
+            blob = z.read(sigs[0])
+    except (zipfile.BadZipFile, OSError):
+        return "unknown:bad-zip"
+    openssl = real_tool("openssl")
+    if not openssl:
+        return "unknown:openssl-missing"
+    cp = run([openssl, "pkcs7", "-inform", "DER", "-print_certs"], input=blob, text=False)
+    pem = cp.stdout.decode(errors="replace") if cp.stdout else ""
+    m = re.search(r"-----BEGIN CERTIFICATE-----.*?-----END CERTIFICATE-----", pem, re.S)
+    if not m:
+        return "unknown:pkcs7-parse"
+    cp2 = run([openssl, "x509", "-outform", "DER"], input=m.group(0).encode(), text=False)
+    return "sha256:" + hashlib.sha256(cp2.stdout).hexdigest()
+
+
+def build(device_id: str) -> dict:
+    ext = WORK / "firmware" / device_id / "extracted"
+    if not ext.is_dir():
+        raise RLError(f"nothing extracted at {ext}; run `./rl firmware extract` first")
+    props, hals, vintf_meta, apps, perms, overlays = {}, set(), {}, [], [], []
+    for part in PARTS:
+        tree = ext / part
+        if not tree.is_dir():
+            continue
+        roots = [tree, tree / "system"] if part == "system" else [tree]
+        for r in roots:
+            for k, v in _props(r).items():
+                props.setdefault(k, v)
+        h, meta = _vintf(tree)
+        hals |= set(h)
+        if part == "vendor":
+            vintf_meta = meta
+        if part in ("system", "system_ext", "product"):
+            for apk in sorted(tree.rglob("*.apk")):
+                rel = f"{part}/{apk.relative_to(tree)}"
+                entry = {"path": rel, "size": apk.stat().st_size}
+                if "/priv-app/" in f"/{apk.relative_to(tree)}" or "/overlay/" in rel:
+                    entry["cert"] = _cert_digest(apk)
+                if "/overlay/" in rel:
+                    overlays.append(rel)
+                apps.append(entry)
+            for x in sorted(tree.rglob("etc/permissions/*.xml")) + sorted(tree.rglob("etc/sysconfig/*.xml")):
+                perms.append(f"{part}/{x.relative_to(tree)}")
+    keys = ["ro.board.platform", "ro.hardware", "ro.product.vendor.device", "ro.product.vendor.model",
+            "ro.vendor.build.fingerprint", "ro.vendor.build.security_patch", "ro.vendor.api_level",
+            "ro.board.api_level", "ro.board.first_api_level", "ro.product.first_api_level",
+            "ro.vndk.version", "ro.build.version.release", "ro.build.version.sdk"]
+    dossier = {
+        "device": device_id, "built": now(),
+        "platform": props.get("ro.board.platform"),
+        "vendor_api_level": props.get("ro.vendor.api_level") or props.get("ro.board.api_level")
+        or props.get("ro.board.first_api_level"),
+        "vndk_version": props.get("ro.vndk.version"),
+        "vintf": vintf_meta,
+        "key_props": {k: props[k] for k in keys if k in props},
+        "props": props,
+        "hals": sorted(hals),
+        "apps": apps,
+        "overlays": overlays,
+        "permission_files": perms,
+        "candidates": {
+            "ims": [a["path"] for a in apps if re.search(r"ims", a["path"], re.I)],
+            "camera": [a["path"] for a in apps if re.search(r"camera", a["path"], re.I)],
+            "carrier": [a["path"] for a in apps if re.search(r"carrier", a["path"], re.I)],
+        },
+    }
+    out = device_dir(device_id) / "dossier.json"
+    jdump(dossier, out)
+    return {"dossier": str(out), "platform": dossier["platform"],
+            "vendor_api_level": dossier["vendor_api_level"], "hals": len(dossier["hals"]),
+            "apps": len(apps), "candidates": {k: len(v) for k, v in dossier["candidates"].items()}}

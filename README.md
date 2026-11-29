@@ -1,0 +1,49 @@
+# romlab: GSI-to-stock proof of concept
+
+Run a GSI of your choice on your phone as close to stock as possible, keeping the phone's own vendor, kernel and firmware. An AI agent orchestrates, the `./rl` tools do the work and decide pass/fail, and you do the physical and risky steps.
+
+- Why and where this is going: `ARCHITECTURE.md`, `PLAN.md`
+- Background research: `research/gsi-quirk-catalog.md`
+- Agent instructions: `AGENTS.md` (Claude Code reads it through `CLAUDE.md`)
+
+## Setup (once)
+
+1. Install the tools. On CachyOS/Arch:
+   ```
+   sudo pacman -S android-tools e2fsprogs erofs-utils lz4 xz openssl git python
+   ```
+   `aapt2`, `zipalign` and `apksigner` (Android SDK build-tools) are needed only for overlay builds. Odin or Heimdall is yours to run; the agent never runs it.
+2. Create the device allowlist. This file is yours, and the agent can't edit it:
+   ```
+   cp lab/devices.example.json lab/devices.json
+   ```
+   Fill in `serial` from `adb devices`, and `fastboot_product` from `fastboot getvar product` while the phone is in fastbootd.
+3. `source env.sh` (bash/zsh) or `source env.fish`, then `./rl doctor`.
+
+## Running it
+
+Plug the phone in. Then open your AI agent in this directory and tell it:
+
+> Read AGENTS.md and continue. The GSI to use is `<path to image>`.
+
+Claude Code loads `CLAUDE.md` → `AGENTS.md` and the guard hook in `.claude/settings.json` on its own. With other agents, run `source env.sh` in the shell they use, so the guard wrappers sit in front of `fastboot`/`adb`.
+
+When the agent needs you, it writes `jobs/<job>/HUMAN.md` and stops. Do what it asks, then run:
+```
+./rl human-done <job> "what you did"
+```
+Then tell the agent to continue.
+
+## What the agent can and can't do
+
+- **Can:** read the phone over adb, extract firmware, build and inject packages into the image you chose, flash `system`/`system_ext`/`product`/`vbmeta_system` in fastbootd (each flash needs a recorded decision), wipe userdata (same), reboot, and collect logs.
+- **Can't:** use Odin or Heimdall, lock or unlock the bootloader, flash boot/vendor/vbmeta/recovery/radio, use download or EDL mode, or edit `lab/devices.json` or the guardrails. These all come to you as human steps.
+
+The guard is there to catch mistakes. It isn't a sandbox against a hostile program. Use a test phone.
+
+## Tests
+
+```
+python3 -m unittest discover -s tests -t .
+```
+They cover the guard policy, the fact extraction and diff, sparse images, a real ext4 injection (needs e2fsprogs), rules, log filtering, the decision flow, and an end-to-end run against fake adb/fastboot. No real phone is needed for the tests. The real-device path hasn't been run yet.

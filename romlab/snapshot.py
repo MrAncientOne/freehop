@@ -1,0 +1,153 @@
+"""Tier-0 structural snapshot: run read-only adb commands, keep raw output, extract facts.
+
+Facts are deliberately generic (sets of names, counts, booleans) so the same extractor works
+on stock and on any GSI. A fact that cannot be parsed is recorded as None ("unknown"), never
+guessed; the diff treats unknown as "not comparable", not as a regression.
+"""
+from __future__ import annotations
+
+import re
+
+from .common import WORK, device_dir, jdump, lab_device, now, stamp
+from .device import parse_getprop, shell
+
+# key -> shell command. All read-only; all work as the adb shell user (no root).
+COMMANDS: dict[str, str] = {
+    "getprop": "getprop",
+    "features": "pm list features",
+    "services": "service list",
+    "lshal": "lshal 2>/dev/null",
+    "camera": "dumpsys media.camera",
+    "sensors": "dumpsys sensorservice",
+    "display": "dumpsys display",
+    "audio_policy": "dumpsys media.audio_policy",
+    "telephony": "dumpsys telephony.registry",
+    "ims": "dumpsys telephony.ims 2>/dev/null; dumpsys ims 2>/dev/null",
+    "fingerprint": "dumpsys fingerprint",
+    "face": "dumpsys face",
+    "vibrator": "dumpsys vibrator_manager",
+    "wifi": "cmd wifi status",
+    "bluetooth": "dumpsys bluetooth_manager",
+    "nfc": "service check nfc",
+    "battery": "dumpsys battery",
+    "packages": "pm list packages",
+    "selinux": "getenforce",
+}
+
+# Props worth recording for identity. Never record serial numbers or IMEIs.
+IDENTITY_PROPS = [
+    "ro.build.fingerprint", "ro.system.build.fingerprint", "ro.vendor.build.fingerprint",
+    "ro.product.model", "ro.product.vendor.model", "ro.product.vendor.device",
+    "ro.board.platform", "ro.hardware", "ro.build.version.release", "ro.build.version.sdk",
+    "ro.build.version.security_patch", "ro.vendor.build.security_patch",
+    "ro.vendor.api_level", "ro.board.api_level", "ro.product.first_api_level",
+    "ro.boot.verifiedbootstate", "ro.build.flavor", "ro.product.cpu.abi",
+]
+
+_NOT_FOUND = re.compile(r"Can't find service|service not found|No such service", re.I)
+
+
+def _absent(text: str) -> bool:
+    return not text.strip() or bool(_NOT_FOUND.search(text))
+
+
+def _set(pattern: str, text: str, flags=re.M) -> list[str] | None:
+    found = sorted({m.group(1).strip() for m in re.finditer(pattern, text, flags)})
+    return found or None
+
+
+def facts_from_raw(raw: dict[str, str]) -> dict:
+    """Pure function: raw command outputs -> facts. Unit-tested with fixtures."""
+    f: dict = {}
+    props = parse_getprop(raw.get("getprop", ""))
+    f["identity"] = {k: props[k] for k in IDENTITY_PROPS if k in props}
+
+    f["features"] = _set(r"^feature:(\S+)", raw.get("features", ""))
+
+    svc_names = _set(r"^\d+\s+([^:\s]+):", raw.get("services", "")) or []
+    f["services"] = svc_names or None
+    hals = {n for n in svc_names if "/" in n}  # AIDL HAL instances: pkg.IFoo/instance
+    hals |= set(_set(r"(\S+@\d+\.\d+::\S+/\S+)", raw.get("lshal", "")) or [])
+    f["hals"] = sorted(hals) or None
+
+    cam = raw.get("camera", "")
+    ids = set()
+    for pat in (r"== Camera device (\S+?):? ", r"Camera ID:\s*(\S+)", r"^\s*Camera (\d+) information",
+                r"Device (\S+) is (?:open|closed)", r"== Camera device (\S+)"):
+        ids |= set(_set(pat, cam) or [])
+    ids = {i.rstrip(":") for i in ids}
+    m = re.search(r"Number of camera devices:\s*(\d+)", cam)
+    f["camera_ids"] = sorted(ids) or None
+    counts = [int(m.group(1))] if m else []
+    if ids:
+        counts.append(len(ids))
+    f["camera_count"] = max(counts) if counts else None
+
+    f["sensor_types"] = _set(r"type:\s*([\w.]+)\(\d+\)", raw.get("sensors", "")) or \
+        _set(r"\|\s*(android\.sensor\.[\w.]+)", raw.get("sensors", ""))
+
+    disp = raw.get("display", "")
+    modes = {f"{w}x{h}@{round(float(fps))}" for w, h, fps in
+             re.findall(r"width=(\d+), height=(\d+), fps=([\d.]+)", disp)}
+    f["display_modes"] = sorted(modes) or None
+    hdr = re.search(r"mSupportedHdrTypes=\[([^\]]*)\]", disp)
+    f["hdr_types"] = sorted(t.strip() for t in hdr.group(1).split(",") if t.strip()) if hdr else None
+
+    f["audio_devices"] = _set(r"(AUDIO_DEVICE_(?:OUT|IN)_[A-Z0-9_]+)", raw.get("audio_policy", ""))
+
+    tel = raw.get("telephony", "")
+    v = re.search(r"mVoiceRegState\s*=\s*\d*\(?(\w+)\)?", tel)
+    d = re.search(r"mDataRegState\s*=\s*\d*\(?(\w+)\)?", tel)
+    f["voice_reg"] = v.group(1) if v else None
+    f["data_reg"] = d.group(1) if d else None
+
+    ims = raw.get("ims", "")
+    reg = None
+    for pat in (r"isImsRegistered\s*[:=]\s*(true|false)", r"mImsRegistered\s*[:=]\s*(true|false)",
+                r"(?i)ims registration state\s*[:=]\s*(\w+)"):
+        m = re.search(pat, ims)
+        if m:
+            val = m.group(1).lower()
+            reg = val in ("true", "registered")
+            break
+    f["ims_registered"] = reg
+
+    fp = raw.get("fingerprint", "")
+    f["fingerprint_service"] = None if "fingerprint" not in raw else not _absent(fp)
+    f["fingerprint_sensor_types"] = _set(r"sensorType[=:]\s*(\w+)", fp)
+    f["face_service"] = None if "face" not in raw else not _absent(raw.get("face", ""))
+    vib = raw.get("vibrator", "")
+    f["vibrator_service"] = None if "vibrator" not in raw else not _absent(vib)
+
+    w = re.search(r"Wifi is (enabled|disabled)", raw.get("wifi", ""))
+    f["wifi_enabled"] = (w.group(1) == "enabled") if w else None
+    bt = re.search(r"enabled:\s*(true|false)", raw.get("bluetooth", ""))
+    f["bluetooth_enabled"] = (bt.group(1) == "true") if bt else None
+    n = re.search(r"Service nfc:\s*(found|not found)", raw.get("nfc", ""))
+    f["nfc_service"] = (n.group(1) == "found") if n else None
+    b = re.search(r"present:\s*(true|false)", raw.get("battery", ""))
+    f["battery_present"] = (b.group(1) == "true") if b else None
+    se = raw.get("selinux", "").strip()
+    f["selinux"] = se or None
+    return f
+
+
+def capture(device_id: str, label: str) -> dict:
+    d = lab_device(device_id)
+    serial = d["serial"]
+    raw_dir = WORK / "snapshots" / device_id / f"{label}-{stamp()}"
+    raw: dict[str, str] = {}
+    exit_codes = {}
+    for key, cmd in COMMANDS.items():
+        rc, out = shell(serial, cmd, timeout=120)
+        raw[key] = out
+        exit_codes[key] = rc
+        (raw_dir / f"{key}.txt").parent.mkdir(parents=True, exist_ok=True)
+        (raw_dir / f"{key}.txt").write_text(out)
+    facts = facts_from_raw(raw)
+    doc = {"device": device_id, "label": label, "taken": now(), "raw_dir": str(raw_dir),
+           "exit_codes": exit_codes, "facts": facts}
+    out = device_dir(device_id) / "snapshots" / f"{label}.json"
+    jdump(doc, out)
+    return {"snapshot": str(out), "raw_dir": str(raw_dir),
+            "unknown_facts": sorted(k for k, v in facts.items() if v is None)}

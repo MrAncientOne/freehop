@@ -1,0 +1,132 @@
+# Architecture: AI-orchestrated proof of concept → two-pipeline system
+
+Date: 2026-11-29. Related: `PLAN.md` (phases, keys, patches), `research/gsi-quirk-catalog.md` (quirks, tools).
+
+## Why the AI orchestrates at the start
+
+There is no distro, no maintainers and no volunteers yet. Someone still has to make the judgement calls:
+- which quirks to try
+- what a failure means
+- when to give up on a feature
+- when to restore stock
+- whether a fix is data or code
+
+In the proof of concept, an AI agent (Claude Code, headless or interactive) makes those calls. The owner of the test phone (A04e) is the only human. **The owner always chooses which GSI/base image to use.** The agent never picks it, in either pipeline. The owner also handles physical steps and approves anything risky.
+
+The proof of concept must be **built so it can be taken over by the deterministic pipeline later** without a rewrite. That shapes every rule below.
+
+## Rules that make the transition possible
+
+1. **The agent calls scripts, not ad-hoc commands.** Every repeatable step is a script in `tools/` (extract, dossier, snapshot, diff, build, flash, restore, test). The agent may write a new script when it needs one, but once a step works it runs through the script every time after that. Later, the deterministic orchestrator calls the same scripts.
+2. **State lives in files, not in the agent's context.** Each job has `state/<job>/state.json` (current step, build id, device serial, attempt counts) plus its artifacts. The agent reads and writes the state file. A new session, or later the pipeline, resumes from it.
+3. **Every decision is recorded.** Each judgement call produces a decision record (`decisions/<job>/NNN.json`):
+   - inputs: diff lines, log signature, dossier facts
+   - options considered, choice, reason
+   - outcome, filled in after the test run
+   Decisions that repeat with the same inputs and the same successful outcome are the candidates for becoming rules.
+4. **Fixes are written in the final formats from day one.** These are the package format (RRO overlays, a props/preset file, a blob manifest, shims) and rules keyed on dossier facts. No throwaway formats.
+5. **Verdicts come from tools.** Pass/fail is what the snapshot diff and the tests compute. The agent's summary is never a verdict.
+6. **Guardrails are enforced outside the agent.** Claude Code hooks (PreToolUse) and wrapper scripts refuse:
+   - unknown serials
+   - flashing outside `system`, `system_ext`, `product`, `vbmeta_system`
+   - any bootloader lock/unlock, `avb_custom_key` or radio/bootloader partition writes
+   - reading key material
+   The budget is capped per session (`--max-turns`, `--max-budget-usd`) plus a wall-clock timeout.
+
+## Transition path
+
+Each step type moves through the same stages over time:
+
+| Stage | Who decides | Trigger to move on |
+|---|---|---|
+| **A. AI decides** | Agent, with a decision record | The same decision repeats with the same inputs and passes tests (e.g. 3+ times, or across 2 phones) |
+| **B. Rule proposed** | Agent writes the rule. The rules engine applies it, and the agent only confirms | The rule fires correctly with no agent correction |
+| **C. Rule** | Rules engine, 0 tokens | — |
+| **D. Novel failures only** | Agent is called only when no rule matches (the triage → fix path of the target pipeline) | — |
+
+Orchestration moves the same way. At first the agent drives the whole loop. Then a small orchestrator script runs build → flash → test and only wakes the agent on failure. Eventually there is the full deterministic pipeline (§Target). Data fixes may stay auto-accepted all the way. Code fixes always go to human review once humans exist. Until then, the owner reviews them in the proof of concept.
+
+## The two pipelines
+
+### Pipeline 1: making the distro (contributors, testers, later maintainers)
+
+Purpose: produce and improve **the base, the rules and the per-phone packages**.
+
+```
+phone firmware ─► dossier ─► rules ─► build/inject ─► flash ─► tests vs stock ─► pass: package + rules to the catalog
+                                                                     │ fail
+                                                                     ▼
+                                        triage (agent now, rules + agent later) ─► fix ─► retry
+```
+
+Outputs, published to a shared catalog:
+- the base image(s) with our patch stack
+- the **rules database** (dossier facts → quirk settings)
+- per-phone packages
+- the compatibility list with test evidence
+
+Test results from every contributor's phone feed back in, so the catalog gets better with use.
+
+### Pipeline 2: using a distro (anyone, including unsupported combinations)
+
+Purpose: let a user pick **any AOSP-based GSI**, including one nobody has tested, and adapt it to their phone as far as that image allows.
+
+```
+user picks image ─► classify image ─► user's own dump ─► dossier ─► apply rules from catalog ─► inject ─► flash ─► Tier-0 self-check ─► report
+```
+
+What can be done depends on the image, so the first step is **classifying the chosen image**:
+
+| Image type | How to detect | What we can apply | Expected result |
+|---|---|---|---|
+| **TrebleDroid-based GSI** (most community GSIs: AOSP, LineageOS and crDroid builds on TD patches) | `me.phh.treble.app` present, `persist.sys.phh.*` handling, TD overlays | Full quirk set through TD's existing hooks (props, presets) + injected overlays + blobs | Closest to supported |
+| **Plain AOSP-style GSI** (no TD patches) | No TD markers | Overlays, props, blobs injected into the image. Framework-level quirks (fingerprint, Samsung sensors, IMS signature trust) are **not** possible | Partial. The report lists the expected gaps up front |
+| **Source available** (any ROM) | User or catalog supplies a manifest | Rebuild with our patch stack applied | Full, but slow (hours of build) |
+| **Not a GSI** (device-specific ROM for another phone) | No GSI build flavour, device-specific props | Refuse, with an explanation | — |
+
+**Injecting into a downloaded image is limited to data, never code:**
+- unpack `system.img` (ext4 or EROFS)
+- add RRO APKs, the props file, the blob set and the privapp-permission XMLs
+- repack (`mkfs.erofs`/`make_ext4fs`) and check it fits the super partition
+- keep or replace vbmeta as the phone requires
+
+Framework patches need source (see `PLAN.md`). The modified image is the user's own local artifact, built from their own blobs. Nothing OEM-owned is redistributed.
+
+After flashing, the Tier-0 self-check compares against the user's stock snapshot and produces the report. With the user's opt-in, the report goes back to Pipeline 1's catalog. This is how unsupported combinations become supported over time.
+
+### How the pipelines connect
+
+- Pipeline 1 publishes the base images, rules, packages and the compatibility list.
+- Pipeline 2 consumes them and sends results back: snapshot diffs, failing checks, the image type and model+firmware.
+- In the proof of concept, the same agent runs both, on one phone.
+
+## Proof of concept scope (now)
+
+- **Phone:** Galaxy A04e (already unlocked, fastbootd installed, currently a broken GSI).
+- **Goal:** measure how close to stock a GSI can get on it. No echo number, no home kit, no rollout.
+- **Steps:**
+  1. Diagnose the current broken GSI (image, symptoms, logs) → the first decision records.
+  2. Get the stock firmware for the build whose vendor we keep, flash it with Odin, capture the stock snapshot, keep the firmware.
+  3. Dossier from the firmware (`tools/dossier`).
+  4. Pipeline 2 first, on the GSI the owner chooses. Classify → inject rules/overlays/blobs → flash → Tier-0 diff. If the owner wants the fast path, a TrebleDroid-based GSI gives the most to work with, but the choice stays theirs. This needs no 6–12 h build, so the loop is fast.
+  5. Iterate fixes on Pipeline 2's injection path until the diff stops improving.
+  6. Only then Pipeline 1: build our own base (from the source the owner chooses) with the patch stack for the gaps that need code (e.g. signature trust for IMS).
+- **Exit:** a written parity report for the A04e: each feature as pass, fail or wall, with the decision log and the rules produced. Wins: features that work out of the box and rules that would transfer to the next phone.
+
+## Target architecture (later, when maintainers/volunteers exist)
+
+The deterministic pipeline described in discussion on 2026-11-29. The proof of concept grows into it through the transition path above.
+
+- **Orchestrator:** a plain state machine or GitLab CI (what LineageOS uses). Owns every step that needs no judgement.
+- **Rules engine:** dossier facts → quirk settings, 0 tokens. Every tested fix becomes a rule, so cost per phone falls as the catalog grows.
+- **Log filtering:** deterministic extraction of Android failure signatures (tombstones, AVC denials, HAL crashes, `FATAL EXCEPTION`) before any model sees a log.
+- **Two model tiers:** a cheap classifier (Claude Haiku 5.5, $0.10/$0.50 per M tokens) tags failures. A strong fixer (Claude Opus 5.5, $4/$20) works only on new quirks, headless with `--max-turns`/`--max-budget-usd` caps, sandboxed to the package directory. The Batch API (50% off) handles non-urgent analysis. Few CLI tools rather than a large MCP surface (tool definitions cost tokens).
+- **Rough cost (estimate; to be measured in the proof of concept):** ~$0.003 per classification; ~$0.50–1.00 per fix attempt; ~$20–60 for the first phone of a new brand or SoC; ~$5–20 for later phones from the same family; +$50–150 for hard camera shim work. Volunteers can run the loop with their own API key.
+- **Change classes:**
+  - Data (overlays, allowlisted props, blob entries): auto-accepted if all gates pass.
+  - Code (shims, framework patches, init scripts, SELinux): review model + human maintainer, never automatic. Justification: agent PRs show security smells at high rates (38.9% in one 4,022-PR study), and LLM patches introduced about 9× more new vulnerabilities than developers on SWE-bench.
+- **Policy checks (deterministic):** no permissive domains or broad SELinux allows, no disabled verity, no new setuid, props allowlist, no new permissions, AOSP `neverallow` enforcement.
+- **Release gates:** CTS-on-GSI subset, STS, Tier-0 parity, 24 h soak (monkey + reboots), OTA upgrade from the previous release, idle drain vs stock.
+- **Release:** reproducible build → **human signs** with offline keys → staged rollout (lab → opt-in canary → stable) → A/B automatic rollback.
+
+Sources for the target-architecture claims: Anthropic, "Building effective agents" (https://www.anthropic.com/research/building-effective-agents); "Code execution with MCP" (https://www.anthropic.com/engineering/code-execution-with-mcp); Claude Code headless docs (https://code.claude.com/docs/en/headless); LineageOS infra changelog (https://www.lineageos.org/Changelog-21/); STS SDK (https://source.android.com/security/test/sts-sdk); agent PR security smells (https://arxiv.org/abs/2607.12428); SWE-bench patch security (https://arxiv.org/html/2507.02976v2); CI log triage (https://arxiv.org/html/2601.22264, https://dev.to/devtocash/build-a-ci-failure-triage-agent-auto-diagnose-failing-github-actions-runs-3b2o). Model prices from Anthropic's model table as of 2026-11-03.

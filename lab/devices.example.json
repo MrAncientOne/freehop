@@ -1,0 +1,11 @@
+{
+  "devices": [
+    {
+      "id": "a04e",
+      "serial": "PUT-ADB-SERIAL-HERE",
+      "fastboot_product": "PUT-OUTPUT-OF-fastboot-getvar-product-IN-FASTBOOTD",
+      "model": "SM-A042F (confirm from getprop ro.product.model)",
+      "notes": "Owner's test phone. Bootloader unlocked, fastbootd installed."
+    }
+  ]
+}
