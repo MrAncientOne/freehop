@@ -21,12 +21,22 @@ Every statement you act on rests on **evidence**: an artifact you can name by pa
 
 A fix is only as good as the next phone it works on. Climb this ladder and stop at the first rung that works. Record the rung as the decision's `scope`; the tools refuse a package change or rule without one.
 
-1. **Detector.** When something was wrong and the snapshot/diff didn't flag it, the detector has the gap. That includes when the human had to point you at it. Widen the generic facts, probes or guided tests, add a test with the real output as a fixture, and add the requirement with `propose_coverage` (docs/coverage.md). That makes one pull request with everything a reviewer needs. **A person verifies it on real hardware with real builds** (`./rl coverage verify`, human only) before anything is opened. Only after that may you open the pull request, with `./rl coverage pr` (never `gh pr create`). Never ask the human to skip or shortcut the verification. The checks then show the regression on their own, for every device. Then fix. (Example: the A04e status bar and cutout came from stock overlays. The diff now compares every resource the stock overlays set.)
+1. **Detector.** When something was wrong and the snapshot/diff didn't flag it, the detector has the gap. That includes when the human had to point you at it. Widen the generic facts, probes or guided tests, and add a test with the real output as a fixture, through the coverage flow below. The checks then show the regression on their own, for every device. Then fix. (Example: the A04e status bar and cutout came from stock overlays. The diff now compares every resource the stock overlays set.)
 2. **Generic mechanism** (`scope: generic`): derived from stock evidence by code that works for any device. Examples: `stock_value_overlays` for resource regressions, carrying a stock system-side app by its role, a fix in `freehop/` itself.
 3. **Family rule** (`scope: family`): keyed on facts many devices share (SoC platform, HAL instances, vendor API level, a system-side app's presence). Never keyed on model, device name or fingerprint.
 4. **Device entry** (`scope: device`): the **last resort**. Use it only when rungs 2 and 3 provably can't express the fix. `why_not_general` must name what was tried or ruled out, with evidence. It never goes into the shared base, and code in `freehop/` never branches on a device.
 
 A diff exception is not a fix. It records a wall (hardware fuse, missing framework code on a data-only image), with evidence.
+
+### Growing the coverage map (CONTRIBUTING.md)
+
+1. Draft the issue (`draft_issue`). The human files it.
+2. Wait for discussion and a maintainer's `approved` label. Don't build before it.
+3. Implement with `propose_coverage --issue N`: check, fixture, test and requirement file on a branch.
+4. A person verifies on real hardware (`./rl coverage verify`, human only).
+5. Only then open the pull request, with `./rl coverage pr` (never `gh pr create`).
+
+Never file, label, approve or close issues yourself, and never ask the human to skip a step.
 
 ## Decisions
 

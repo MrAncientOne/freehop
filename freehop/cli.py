@@ -123,8 +123,12 @@ def main(argv: list[str] | None = None) -> int:
     cs = c.add_subparsers(dest="ccmd", required=True)
     x = cs.add_parser("status"); x.add_argument("job"); x.add_argument("--label")
     cs.add_parser("report", help="compression view and unused checks")
-    x = cs.add_parser("propose", help="new requirement from a JSON file (docs/coverage.md)")
-    x.add_argument("file"); x.add_argument("--device", help="scrub this device's serial from fixtures")
+    x = cs.add_parser("draft-issue", help="draft the issue for a regression (a person files it)")
+    x.add_argument("job"); x.add_argument("file", help="JSON: title, symptom, stock_behaviour, proposal, "
+                                                      "evidence_paths, workaround, sources")
+    x = cs.add_parser("propose", help="new requirement from a JSON file, for an APPROVED issue")
+    x.add_argument("file"); x.add_argument("--issue", type=int, required=True)
+    x.add_argument("--device", help="scrub this device's serial from fixtures")
     x = cs.add_parser("accept"); x.add_argument("id")
     x = cs.add_parser("verify", help="HUMAN ONLY: confirm on real hardware with real builds")
     x.add_argument("id"); x.add_argument("--job", required=True)
@@ -299,6 +303,11 @@ def _dispatch(a) -> int:
             emit(coverage.report())
         elif a.ccmd == "accept":
             emit(coverage.accept(a.id))
+        elif a.ccmd == "draft-issue":
+            import json as _j
+            from .governance import draft_issue
+            spec = _j.loads(Path(a.file).read_text())
+            emit(draft_issue(a.job, **spec))
         elif a.ccmd == "verify":
             from . import verify
             emit(verify.verify(a.id, a.job, a.broken, a.fixed, a.no_fix))
@@ -311,7 +320,7 @@ def _dispatch(a) -> int:
             fx = {n: Path(p).read_text(errors="replace") for n, p in spec.pop("fixtures", {}).items()}
             from .common import lab_device
             serials = [lab_device(a.device)["serial"]] if a.device else []
-            emit(coverage.propose(spec["requirement"], fx, spec.get("new_sources"), serials))
+            emit(coverage.propose(spec["requirement"], fx, spec.get("new_sources"), serials, a.issue))
         return EXIT_OK
     if a.cmd == "tools":
         from . import tools

@@ -35,6 +35,9 @@ HUMAN_ONLY_COMMANDS = [
      "coverage verify is a human step: a person checks it on real hardware with a real build"),
     (re.compile(r"\bgh\s+pr\s+(create|merge|ready)\b|\bgh\s+api\b[^\n]*\bpulls\b|\bhub\s+pull-request\b"),
      "pull requests go through ./rl coverage pr, which requires a human verification first"),
+    (re.compile(r"\bgh\s+issue\s+(create|edit|close|reopen|transfer|delete)\b|\bgh\s+label\b|"
+                r"\bgh\s+api\b[^\n]*\b(issues|labels)\b[^\n]*(-X\s*(POST|PATCH|PUT|DELETE)|-f\b|-F\b|--field|--input)"),
+     "issues are filed, labelled and approved by people: the AI drafts (draft_issue), a person files it"),
 ]
 
 

@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from freehop import common, coverage, job, stages, verify
+from freehop import common, coverage, governance, job, stages, verify
 from freehop.common import RLError
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "guard"))
@@ -17,7 +17,7 @@ import policy  # noqa: E402
 
 REQ = {"id": "x-wifi", "requirement": "Wi-Fi has internet", "level": "MUST", "sources": ["LOS"],
        "proofs": [["validated_transports"]], "indicators": [], "on_fail": "restricted_networking_mode",
-       "status": "proposed"}
+       "status": "proposed", "issue": 7}
 
 
 class Gate(unittest.TestCase):
@@ -42,6 +42,8 @@ class Gate(unittest.TestCase):
                   mock.patch.object(job, "JOBS", t / "jobs"), mock.patch.object(stages, "JOBS", t / "jobs"),
                   mock.patch.object(common, "WORK", t / "work"),
                   mock.patch.dict(coverage.REQS, {"x-wifi": REQ}),
+                  mock.patch.object(governance, "issue_approval",
+                                    lambda n, paths=(): {"issue": n, "approved_by": "mrancientone"}),
                   mock.patch.dict(os.environ, {}, clear=False)]
         for x in self.p:
             x.start()
@@ -83,6 +85,9 @@ class Gate(unittest.TestCase):
         self.git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "verified")
         out = verify.pr("x-wifi", dry_run=True)
         self.assertIn("Verified on real hardware", out["body"])
+        self.assertIn("approved by @mrancientone", out["body"])
+        self.assertIn("(#7)", out["title"])
+        self.assertEqual(rec["issue"], 7)
         self.assertIn("Real Person", out["body"])
         self.assertIn("b" * 16, out["body"])
         # any change after verification invalidates it

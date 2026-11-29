@@ -53,3 +53,7 @@ python3 -m unittest discover -s tests -t .          # MCP tests skip without the
 .venv/bin/python -m unittest discover -s tests -t .  # everything
 ```
 They cover the guard policy, the fact extraction and diff, sparse images, a real ext4 injection (needs e2fsprogs), rules, log filtering, the decision flow, and an end-to-end run against fake adb/fastboot. No real phone is needed for the tests. The real-device path hasn't been run yet.
+
+## Contributing
+
+Issue first, then discussion, a maintainer's approval, verification on real hardware by a person, and a pull request. See CONTRIBUTING.md.

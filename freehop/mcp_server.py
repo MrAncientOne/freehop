@@ -149,6 +149,17 @@ def build(profile: str) -> MCPServer:
         return await _call(stages.soak_finish, job, label)
 
     @srv.tool()
+    async def draft_issue(job: str, title: str, symptom: str, stock_behaviour: str,
+                          proposal: dict[str, Any], evidence_paths: list[str] | None = None,
+                          workaround: str = "", sources: list[str] | None = None) -> dict[str, Any]:
+        """A regression nothing caught: draft the GitHub issue (every field of the regression form,
+        evidence scrubbed). A PERSON files it with the returned command; the AI never files,
+        labels or approves issues. proposal: {requirement, new, checks, rung, why_not_general?}."""
+        from .governance import draft_issue as di
+        return await _call(di, job, title, symptom, stock_behaviour, proposal,
+                           evidence_paths or [], workaround, sources or [])
+
+    @srv.tool()
     async def record_outcome(job: str, decision: str, result: str, evidence: list[str],
                              note: str = "") -> dict[str, Any]:
         """Record what a decision led to. result: pass | fail | partial | abandoned."""
@@ -199,13 +210,14 @@ def build(profile: str) -> MCPServer:
             return await _call(svo, device, None)
 
         @srv.tool()
-        async def propose_coverage(requirement: dict[str, Any], fixtures: dict[str, str],
+        async def propose_coverage(issue: int, requirement: dict[str, Any], fixtures: dict[str, str],
                                    new_sources: dict[str, str] | None = None) -> dict[str, Any]:
             """Grow the coverage map from a regression no check caught: a requirement document
             (id, requirement, level, sources, proofs, indicators, on_fail, found{symptom,
             platform}), fixtures {name.txt: path under work/ of the real output}. Fixtures are
             scrubbed of identifiers. The checks must exist (add detector + test first).
-            Writes a PR body (docs/coverage.md)."""
+            Writes a PR body. Refused unless `issue` is open and a maintainer added `approved`
+            after discussion (CONTRIBUTING.md): never start before that."""
             from . import coverage
             from .common import LAB, ROOT, WORK, jload
             texts = {}
@@ -215,7 +227,7 @@ def build(profile: str) -> MCPServer:
                     return {"error": "fixtures come from work/ (raw snapshots and logs)", "exit_code": 2}
                 texts[name] = p.read_text(errors="replace")
             serials = [d.get("serial", "") for d in jload(LAB / "devices.json", default={}).get("devices", [])]
-            return await _call(coverage.propose, requirement, texts, new_sources, serials)
+            return await _call(coverage.propose, requirement, texts, new_sources, serials, issue)
 
         @srv.tool()
         async def coverage_pr(requirement_id: str, base: str = "main") -> dict[str, Any]:

@@ -19,12 +19,15 @@ Compressing the suite means adding automatic proofs (a detector or probe that me
 
 ## Adding a requirement (when something slipped through)
 
-Rung 1 of AGENTS.md, Generalise first. One pull request holds all of it:
+Rung 1 of AGENTS.md, Generalise first. The full flow, with the reasons behind it, is in CONTRIBUTING.md:
 
-1. **The check.** Add a detector, probe or guided test that would have caught it, keyed on shared facts (SoC, HAL, vendor API), never on a model.
-2. **The fixture.** Use the real output that shows the problem, from `work/` (raw snapshot, logs). `propose` scrubs it of IMEI, ICCID, MAC, phone numbers, email, serials and coordinates.
-3. **The test.** It fails on the fixture without the new check's logic and passes with it.
-4. **The requirement file.** Use `propose_coverage` (MCP) or `./rl coverage propose spec.json [--device <id>]`:
+1. **Issue.** The AI drafts it from the run: `draft_issue` / `./rl coverage draft-issue <job> spec.json`, which fills every field of the regression form and scrubs the evidence. A person files it with the command it returns.
+2. **Discussion and approval.** Triage labels, then a maintainer (CODEOWNERS) adds `approved`. Nothing is built before this.
+3. **Implementation** on `coverage/<issue>-<id>`:
+   - the check that would have caught it (detector, probe or guided test), keyed on shared facts, never a model
+   - the real output from `work/` as a fixture
+   - a test that fails without the check's logic
+   - the requirement file, via `propose_coverage` / `./rl coverage propose spec.json --issue N`, which refuses unless the issue is approved
 
 ```json
 {
@@ -32,34 +35,34 @@ Rung 1 of AGENTS.md, Generalise first. One pull request holds all of it:
     "id": "mtk-incoming-sms",
     "requirement": "Incoming SMS with the screen off",
     "level": "MUST",
-    "sources": ["TD-240", "ISSUE-12"],
+    "sources": ["TD-240"],
     "proofs": [["TEL-05"]],
     "indicators": ["sig:ims"],
     "on_fail": "What the failure means and where to look first",
     "found": {"symptom": "what the human saw", "platform": {"soc": "mt6765", "hal": "mtkradioex@3.0"}}
   },
-  "fixtures": {"radio.txt": "work/logs/<id>/.../logcat.txt"},
-  "new_sources": {"ISSUE-12": "https://github.com/<you>/freehop/issues/12"}
+  "fixtures": {"radio.txt": "work/logs/<id>/.../logcat.txt"}
 }
 ```
 
-5. **Commit on a branch** (`coverage/<id>`): the check, fixture, test and requirement file together. `propose` writes the PR body to `work/proposals/<id>.md`.
-6. **A person verifies it on real hardware.** This is human only: the guard refuses it for agents, it refuses inside an agent session, and it reads the answers from the terminal, never from stdin.
+   Fixtures are scrubbed of IMEI, ICCID, MAC, phone numbers, email, serials and coordinates.
+4. **Verified on real hardware (a person):**
 
    ```
    ./rl coverage verify <id> --job <job> --broken <cand-N> --fixed <cand-M>
    ```
 
-   The tool checks the evidence before asking anything:
-   - both labels are snapshots captured from the phone over adb, each with its build recorded (image sha256, fingerprint)
-   - on the broken build the requirement is **regressed**, so the new check catches the problem on real hardware
-   - on the fixed build it is **proven**, so the fix works
-   - the two are different builds
+   Agents can't run it: the guard refuses it, it refuses inside an agent session, and it reads answers only from the terminal. The tool checks the evidence before asking anything:
+   - snapshots captured from the phone over adb, each with its build recorded (image sha256, fingerprint)
+   - the requirement **regressed** on the broken build: the check catches it on real hardware
+   - **proven** on the fixed build: the fix works
+   - two different builds
+   - the issue still approved
 
-   For a detector added before any fix exists, use `--no-fix`. Then the person confirms that they saw it on the phone, types the requirement id, their name and what they checked. The record goes to `coverage/verified/<id>.json`. Commit it.
-7. **Then the AI may open the pull request:** `./rl coverage pr <id>` (MCP `coverage_pr`). It refuses unless the verification exists and is committed, and nothing it vouches for has changed since: the requirement, its fixtures, and `freehop/` and `tests/` at HEAD. Any later change needs a new verification. The body adds a "Verified on real hardware" section: who, when, what they checked, and both builds. Direct `gh pr create` is refused by the guard, so this is the only way an agent opens one.
-8. **After review and merge,** `./rl coverage accept <id>` sets `"status": "accepted"`. It also refuses without the verification record.
+   Use `--no-fix` for a detector added before any fix exists. Then the person confirms, gives a name and says what they checked. Commit `coverage/verified/<id>.json`.
+5. **Pull request:** `./rl coverage pr <id>` (MCP `coverage_pr`). It refuses unless the issue is approved and the verification is committed and unchanged since (requirement, fixtures, `freehop/` and `tests/` at HEAD). The body has `Closes #N` and a "Verified on real hardware" section. Direct `gh pr create` is refused for agents.
+6. **Review:** CI checks the same rules on GitHub. A maintainer reviews. After merge, `./rl coverage accept <id>`.
 
-What this guards against: an AI attesting its own work, a check that never ran on a phone, a fix proven only on fixtures, and changes slipped in after the human looked. What it doesn't: someone who controls the machine forging a record on purpose. Review is still the last check.
+What this guards against: work that skipped the discussion, an AI attesting its own work, a check that never ran on a phone, a fix proven only on fixtures, and changes slipped in after the human looked. What it doesn't: someone who controls the machine forging records on purpose. Review is the last check.
 
 To extend an existing requirement (a new proof set, an indicator, a better lead), edit its file directly in the same kind of pull request. `propose` refuses an id that already exists.

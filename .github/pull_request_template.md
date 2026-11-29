@@ -1,4 +1,6 @@
-<!-- Coverage pull requests: paste the body from work/proposals/<id>.md (./rl coverage propose). -->
+<!-- Issue first (CONTRIBUTING.md). Coverage PRs are opened by ./rl coverage pr after a person verified on real hardware. -->
+
+Closes #
 
 ## What slipped through
 

@@ -23,6 +23,7 @@ Start it with `./rl-mcp --profile maintainer|consumer` (stdio). Claude Code pick
 | `guided_record(job, results)` | ✓ | ✓ | record a whole session `{test_id: result}`; returns the next session |
 | `coverage_status(job)` | ✓ | ✓ | the guarantee: proven / regressed (with lead) / unproven (with what would prove it) |
 | `soak_start(job)` / `soak_finish(job)` | ✓ | ✓ | deep-sleep test on battery (PWR-01) |
+| `draft_issue(job, title, symptom, stock_behaviour, proposal, ...)` | ✓ | ✓ | draft the GitHub issue for a regression nothing caught; a person files it |
 | `record_outcome(...)` | ✓ | ✓ | outcome for a decision |
 | `read_artifact(path, start, lines)` | ✓ | ✓ | a slice of a file under work/ devices/ jobs/ refs/ research/ docs/ rules/ |
 | `human(job, instructions)` | ✓ | ✓ | HUMAN.md |
@@ -30,7 +31,7 @@ Start it with `./rl-mcp --profile maintainer|consumer` (stdio). Claude Code pick
 | `investigate(job, fact)` | | ✓ | stock-vs-candidate raw diff, filtered log signatures, refs and research hits, stock blob candidates |
 | `change(job, feature, edit, ..., scope, why_not_general?)` | | ✓ | package-change decision + one validated package edit; `scope` generic / family / device (last resort, needs `why_not_general`) |
 | `stock_value_overlays(device)` | | ✓ | generic fix: static RROs restoring the stock values of regressed resources |
-| `propose_coverage(requirement, fixtures, new_sources?)` | | ✓ | grow the map: requirement file + scrubbed fixtures + PR body (docs/coverage.md) |
+| `propose_coverage(issue, requirement, fixtures, new_sources?)` | | ✓ | grow the map for an approved issue: requirement file + scrubbed fixtures + PR body |
 | `coverage_pr(requirement_id)` | | ✓ | open the PR, only after a human verified it on real hardware (`./rl coverage verify`, human only) and nothing changed since |
 | `search_refs(query)` | | ✓ | path:line hits in refs/ and research/ |
 | `refs_fetch()` | | ✓ | clone or update reference sources |

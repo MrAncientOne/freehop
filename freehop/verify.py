@@ -114,6 +114,10 @@ def verify(rid: str, job: str, broken: str, fixed: str | None, no_fix: bool = Fa
         raise RLError("verification is a human step: an agent session can't run it", 2)
     if not fixed and not no_fix:
         raise RLError("give --fixed <label> (the build with the fix), or --no-fix for a detector only")
+    from . import coverage
+    from .governance import issue_approval
+    doc = json.loads((coverage.COV / "requirements" / f"{rid}.json").read_text())
+    approval = issue_approval(doc.get("issue"), [f"coverage/requirements/{rid}.json"])
     ev = evidence(rid, job, broken, fixed)
     h = content_hash(rid)
     lines = [f"Requirement {rid}: verify on real hardware", "",
@@ -132,7 +136,8 @@ def verify(rid: str, job: str, broken: str, fixed: str | None, no_fix: bool = Fa
     note = _tty_ask("What you checked on the phone (one line): ")
     if len(note) < 10:
         raise RLError("describe what you checked", 2)
-    rec = {"id": rid, "verified_by": who, "at": now(), "note": note, "content_hash": h,
+    rec = {"id": rid, "issue": approval["issue"], "approved_by": approval["approved_by"],
+           "verified_by": who, "at": now(), "note": note, "content_hash": h,
            "commit": _git("rev-parse", "HEAD"), "no_fix": bool(no_fix), **ev}
     jdump(rec, VERIFIED / f"{rid}.json")
     return {"verified": rid, "record": str((VERIFIED / f"{rid}.json").relative_to(ROOT)),
@@ -152,12 +157,17 @@ def pr(rid: str, base_branch: str = "main", dry_run: bool = False) -> dict:
     if content_hash(rid) != rec["content_hash"]:
         raise RLError("the requirement, fixtures or code changed after verification: a person must "
                       "verify again", 2)
+    from .governance import issue_approval
+    doc0 = json.loads((coverage.COV / "requirements" / f"{rid}.json").read_text())
+    if doc0.get("issue") != rec.get("issue"):
+        raise RLError("the verification names a different issue than the requirement", 2)
+    issue_approval(doc0.get("issue"), [f"coverage/requirements/{rid}.json"])
     branch = _git("rev-parse", "--abbrev-ref", "HEAD")
     if branch in (base_branch, "HEAD"):
         raise RLError(f"work on a branch (e.g. coverage/{rid}), not {branch}")
     doc = coverage.REQS.get(rid) or json.loads((coverage.COV / "requirements" / f"{rid}.json").read_text())
     body = coverage.pr_body(doc, coverage.SOURCES) + _verification_md(rec)
-    title = f"coverage: {rid}"
+    title = f"coverage: {rid} (#{rec['issue']})"
     if dry_run:
         return {"title": title, "branch": branch, "body": body}
     gh = real_tool("gh")
@@ -179,6 +189,7 @@ def pr(rid: str, base_branch: str = "main", dry_run: bool = False) -> dict:
 
 def _verification_md(rec: dict) -> str:
     lines = ["", "## Verified on real hardware", "",
+             f"- issue #{rec.get('issue')} approved by @{rec.get('approved_by')}",
              f"- by **{rec['verified_by']}** on {rec['at']} (commit `{rec['commit'][:12]}`)",
              f"- what they checked: {rec['note']}",
              f"- platform: `{json.dumps(rec.get('platform'))}`"]

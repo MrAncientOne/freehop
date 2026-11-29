@@ -1,32 +1,60 @@
 name: Regression no check caught
-description: Something worked on stock and not on the candidate, and freehop's verdict missed it.
-labels: [coverage]
+description: Something worked on stock and not on the candidate, and freehop's verdict missed it. Usually drafted by the AI (draft_issue) and filed by a person.
+labels: [coverage, needs-triage]
 body:
+  - type: markdown
+    attributes:
+      value: |
+        Issue first: nothing is built until a maintainer adds `approved` after discussion (CONTRIBUTING.md).
   - type: textarea
     id: symptom
     attributes:
       label: Symptom
-      description: What you saw or heard, and what stock did instead.
+      description: What you saw or heard on the candidate.
+    validations: {required: true}
+  - type: textarea
+    id: stock
+    attributes:
+      label: What stock does
+      description: The same action on the stock firmware of the same phone.
     validations: {required: true}
   - type: input
     id: platform
     attributes:
       label: Platform facts
-      description: "From devices/<id>/dossier.json: platform (SoC), vendor API level, relevant HALs. No model or serial."
+      description: "From devices/<id>/dossier.json: SoC, vendor API level, VNDK, relevant HALs. No model or serial."
     validations: {required: true}
   - type: input
     id: image
     attributes:
       label: GSI image
-      description: Name and build date of the GSI.
+      description: Name, build date, fingerprint.
+    validations: {required: true}
   - type: textarea
-    id: evidence
+    id: coverage
     attributes:
-      label: Evidence
-      description: "Paths under work/ (snapshot raw output, logs) and the coverage status at the time (./rl coverage status <job>). Scrub IMEI, serials, MACs and phone numbers first."
+      label: Coverage status at the time
+      description: "./rl coverage status <job>: was the requirement proven, regressed or unproven?"
+    validations: {required: true}
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposal
+      description: "Requirement (new id or existing), the check that would catch it, and the fix rung: generic, family or device (device needs why not general)."
     validations: {required: true}
   - type: textarea
     id: workaround
     attributes:
-      label: Workaround found (if any)
-      description: Prop, overlay or setting, with the source where you found it.
+      label: Workaround found
+      description: Prop, overlay or setting, with the source where it came from.
+  - type: textarea
+    id: sources
+    attributes:
+      label: Sources
+      description: Issues, threads, docs, refs/ paths.
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Evidence (scrubbed)
+      description: "Log or snapshot excerpts. No IMEI, serial, MAC, phone number, email or location."
+    validations: {required: true}

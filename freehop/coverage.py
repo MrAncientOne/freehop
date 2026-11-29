@@ -89,6 +89,8 @@ def validate(req: dict, sources: dict | None = None, known: set[str] | None = No
         for fx in f["fixtures"]:
             if not (ROOT / fx).is_file():
                 raise RLError(f"{rid}: fixture {fx} does not exist")
+        if not isinstance(req.get("issue"), int):
+            raise RLError(f"{rid}: a requirement added from a regression names its approved issue")
 
 
 # ---- evaluation: requirement status from one run's results -----------------------------------
@@ -221,7 +223,7 @@ def scrub(text: str, extra: list[str] = ()) -> str:
 
 
 def propose(req: dict, fixtures: dict[str, str], new_sources: dict[str, str] | None = None,
-            serials: list[str] = ()) -> dict:
+            serials: list[str] = (), issue: int | None = None) -> dict:
     """Write a proposed requirement + scrubbed fixtures + a pull-request body.
 
     req: the requirement document (status becomes 'proposed'; found.symptom/platform required).
@@ -232,6 +234,8 @@ def propose(req: dict, fixtures: dict[str, str], new_sources: dict[str, str] | N
     rid = req.get("id", "")
     if rid in REQS:
         raise RLError(f"{rid} exists: extend its proofs or indicators in that file instead")
+    from .governance import issue_approval
+    approval = issue_approval(issue, [f"coverage/requirements/{rid}.json"])
     sources = {**SOURCES, **(new_sources or {})}
     fx_dir = ROOT / "tests" / "fixtures" / "coverage" / rid
     found = dict(req.get("found") or {})
@@ -240,7 +244,7 @@ def propose(req: dict, fixtures: dict[str, str], new_sources: dict[str, str] | N
         if not re.fullmatch(r"[\w.-]+\.txt", name):
             raise RLError("fixture names: letters, digits, . _ - and .txt")
     found["fixtures"] = [str((fx_dir / n).relative_to(ROOT)) for n in fixtures]
-    doc = {**req, "status": "proposed", "found": found}
+    doc = {**req, "status": "proposed", "issue": approval["issue"], "found": found}
     fx_dir.mkdir(parents=True, exist_ok=True)
     for name, text in fixtures.items():
         (fx_dir / name).write_text(scrub(text, serials))
@@ -259,6 +263,7 @@ def propose(req: dict, fixtures: dict[str, str], new_sources: dict[str, str] | N
     pr.parent.mkdir(parents=True, exist_ok=True)
     pr.write_text(pr_body(doc, sources))
     return {"requirement": str(p.relative_to(ROOT)), "fixtures": found["fixtures"], "pr_body": str(pr),
+            "issue": approval,
             "next": "run the tests and commit requirement + detector + test + fixtures on a branch; a "
                     "person then verifies on real hardware (./rl coverage verify, human only); only "
                     "after that, ./rl coverage pr"}
@@ -267,6 +272,7 @@ def propose(req: dict, fixtures: dict[str, str], new_sources: dict[str, str] | N
 def pr_body(doc: dict, sources: dict) -> str:
     f = doc.get("found") or {}
     lines = [f"# Coverage: {doc['id']}", "",
+             *( [f"Closes #{doc['issue']}", ""] if doc.get("issue") else [] ),
              f"**Requirement ({doc['level']}):** {doc['requirement']}", "",
              f"**Symptom:** {f.get('symptom', '-')}", "",
              f"**Platform facts:** `{json.dumps(f.get('platform'))}`", "",

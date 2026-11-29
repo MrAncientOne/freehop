@@ -105,8 +105,11 @@ class Proposals(unittest.TestCase):
         t = Path(self.tmp.name)
         (t / "coverage" / "requirements").mkdir(parents=True)
         (t / "coverage" / "sources.json").write_text(json.dumps(coverage.SOURCES))
+        from freehop import governance
         self.p = [mock.patch.object(coverage, "ROOT", t), mock.patch.object(coverage, "COV", t / "coverage"),
-                  mock.patch.object(common, "WORK", t / "work")]
+                  mock.patch.object(common, "WORK", t / "work"),
+                  mock.patch.object(governance, "issue_approval",
+                                    lambda n, paths=(): {"issue": n, "approved_by": "mrancientone"})]
         for x in self.p:
             x.start()
         self.t = t
@@ -129,7 +132,7 @@ class Proposals(unittest.TestCase):
         raw = ("12-01 10:00 RILJ: [UNSOL]< NEW_SMS from +919876543210 imei 356938035643809\n"
                "[ro.serialno]: [R9ZX10BLLET] wlan aa:bb:cc:dd:ee:ff owner me@example.com lat=12.9716\n")
         r = coverage.propose(self.doc(), {"radio.txt": raw}, {"ISSUE-1": "https://example.org/issue/1"},
-                             serials=["R9ZX10BLLET"])
+                             serials=["R9ZX10BLLET"], issue=12)
         fx = (self.t / r["fixtures"][0]).read_text()
         for secret in ("9876543210", "356938035643809", "R9ZX10BLLET", "aa:bb:cc", "me@example.com", "12.9716"):
             self.assertNotIn(secret, fx)
@@ -137,7 +140,8 @@ class Proposals(unittest.TestCase):
         d = json.loads((self.t / r["requirement"]).read_text())
         self.assertEqual(d["status"], "proposed")
         body = Path(r["pr_body"]).read_text()
-        for part in ("Incoming SMS", "TEL-05", "https://example.org/issue/1", "mt6765", "Checklist"):
+        self.assertEqual(d["issue"], 12)
+        for part in ("Closes #12", "Incoming SMS", "TEL-05", "https://example.org/issue/1", "mt6765", "Checklist"):
             self.assertIn(part, body)
 
     def test_refusals_leave_nothing_behind(self):
@@ -150,14 +154,23 @@ class Proposals(unittest.TestCase):
                  self.doc(id="Bad Id")]
         for d in cases:
             with self.assertRaises(RLError):
-                coverage.propose(d, {"radio.txt": "x"}, {"ISSUE-1": "https://example.org/1"})
+                coverage.propose(d, {"radio.txt": "x"}, {"ISSUE-1": "https://example.org/1"}, issue=12)
         self.assertEqual(list((self.t / "coverage" / "requirements").glob("*.json")), [])
         fxd = self.t / "tests" / "fixtures" / "coverage"
         self.assertEqual([p for p in fxd.rglob("*.txt")] if fxd.exists() else [], [])
 
     def test_existing_requirement_is_extended_not_duplicated(self):
         with self.assertRaises(RLError):
-            coverage.propose(self.doc(id="wifi"), {"a.txt": "x"})
+            coverage.propose(self.doc(id="wifi"), {"a.txt": "x"}, issue=12)
+
+    def test_unapproved_issue_refused_before_anything_is_written(self):
+        from freehop import governance
+
+        def refuse(n, paths=()):
+            raise RLError("issue #12 is not approved yet", 2)
+        with mock.patch.object(governance, "issue_approval", refuse), self.assertRaises(RLError):
+            coverage.propose(self.doc(), {"radio.txt": "x"}, {"ISSUE-1": "https://example.org/1"}, issue=12)
+        self.assertEqual(list((self.t / "coverage" / "requirements").glob("*.json")), [])
 
 
 class Scrub(unittest.TestCase):

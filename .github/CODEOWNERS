@@ -1,0 +1,8 @@
+# Maintainers who review and approve (an `approved` label from one of them opens an issue for
+# implementation; their review is required on PRs touching their paths). The last matching
+# rule wins, as in GitHub's CODEOWNERS.
+#
+# Today: one maintainer for everything. Later, per-SoC or per-device maintainers, LineageOS-style:
+#   /coverage/requirements/mtk-*   @mtk-maintainer @MrAncientOne
+#   /devices/a04e/                 @a04e-maintainer @MrAncientOne
+*   @MrAncientOne
