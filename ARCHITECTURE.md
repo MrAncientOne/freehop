@@ -58,7 +58,20 @@ The proof of concept must be **built so it can be taken over by the deterministi
      - **a chip adapter:** kernel tree base, known vendor kernel bugs, what counts as a sibling
      - **kernel generation as a fact:** older kernels get backports in the device kernel; GKI kernels get a newer generic kernel and a check that the vendor modules still load
      - **facts read from the images themselves:** kernel banner and config, patch level, rollback index, chip id
+   - **Blobs: publish the recipe, never the payload.**
+     - **Issues, PRs and the fix library carry:**
+       - the donor firmware's build id
+       - each blob's path in it, and its sha256
+       - the rule and any shims (freehop's own code)
+       - fixtures made from metadata (needed libraries, undefined symbols, VINTF entries), never blob bytes
+     - **On the user's machine,** freehop fetches the donor firmware and extracts by path. It refuses unless the hashes match the recipe.
+     - **Verification:** a hardware verifier, and anyone reproducing, must get the same hashes.
+     - **Kernel:** patches and builds are GPL and can be published with their source. Closed vendor kernel modules follow the recipe rule.
+     - **Granularity:** one issue per fix per chip family, with the recipe listing every blob.
+     - **Precedent:** LineageOS pins blobs by path and SHA1 in `proprietary-files.txt`; freehop never hosts them at all.
    - **Still open:**
+     - whether blobs may come from firmware for a different device than the one the user owns (legal and policy)
+     - what happens when a donor firmware disappears from its source (current lean: mark the recipe unreproducible, never fetch the blob elsewhere)
      - a vendor/odm fix layer (current lean: the vendor stays stock)
      - repackaging inside a GSI: a rule, or human-approved each time
      - GSIs without quirk switches
