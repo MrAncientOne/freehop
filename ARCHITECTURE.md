@@ -40,6 +40,14 @@ The proof of concept must be **built so it can be taken over by the deterministi
    - a tamper-evident log the AI can't write
    - limits on damage, and restoring a known-good state is always allowed
 
+   Added after the audit against battle-tested projects (owner, 2026-12-01; evidence in the design notes §3n):
+   - **The broker has no network.** It is handed only local, already-fetched content (fwupd's daemon works this way).
+   - **Hashes and signatures are verified inside the broker,** never trusted from the planner's request. fwupd's CVE-2020-10759 was a client-side signature check that could be bypassed.
+   - **Overriding anti-rollback or a safety check is a human confirmation at the broker's own terminal,** never a flag in a request.
+   - **Isolation is a separate OS user at minimum, a VM preferred.** Processes under the same user are not a boundary (REA SECURITY.md).
+   - **Resource limits are enforced outside the tools** (cgroups) for kernel builds and firmware work. A tool's own limits are not host limits.
+   - **Provenance records use in-toto/SLSA** rather than a home-made format.
+
    Today's narrower limits (rule 6, AGENTS.md Guardrails) stay in force until that boundary exists. They are temporary, not the design. Design decisions should move toward this direction, not away from it: don't add a capability limit where a boundary would do. The open decisions are still to be discussed with the owner.
 
 8. **Design direction: how a GSI is made to fit any device** (owner, 2026-11-30). Decided, not yet built. Design decisions should move toward it:
@@ -69,6 +77,17 @@ The proof of concept must be **built so it can be taken over by the deterministi
      - **Kernel:** patches and builds are GPL and can be published with their source. Closed vendor kernel modules follow the recipe rule.
      - **Granularity:** one issue per fix per chip family, with the recipe listing every blob.
      - **Precedent:** LineageOS pins blobs by path and SHA1 in `proprietary-files.txt`; freehop never hosts them at all.
+     - **Two hashes per blob:** the source hash (as extracted) and the hash after fixups (extract-utils does this).
+     - **A prohibited-blob list:** blobs with takedown risk are refused (extract-utils `prohibited_files.py`; a Xiaomi blob repo went offline after a SenseTime takedown).
+     - **A build index of known stock firmware** (build id, source, published digest) is the catalogue of donor and stock sources (adevtool's build index).
+   - **Blob fixups reuse extract-utils' vocabulary** (`replace_needed`, `add_needed`, `remove_needed`, `clear_symbol_version`, `fix_soname`, patches; Apache-2.0) instead of new shim operations.
+   - **Golden lockfiles.** After any change to the resolver, the rules or the adapters, every known device's lockfile is regenerated and must come out identical unless the change is reviewed. A human-readable generated form is committed so reviews read text, not hashes (adevtool's generate-all and vendor-specs).
+   - **Tier 1 gates parse with REA's inspectors** (ELF needed libraries and symbol versions, kernel module CRCs, boot image headers, APK signatures), run on the maintainer's side, rather than a freehop ELF checker.
+   - **Formats carry a version field and a migration note for every breaking change** (REA's practice); the numbering scheme matters less.
+   - **Known limits these don't remove:**
+     - Samsung has no official public firmware API. Fetching donor firmware depends on unofficial clients (samloader, archived since 2023), and Samsung's servers publish only an MD5.
+     - Never hosting is stricter than LineageOS (TheMuppets hosts blobs) or postmarketOS (packages firmware). The cost: a recipe becomes unreproducible when its firmware disappears.
+     - Reproducible isn't trustworthy: a reproducible build of a malicious recipe is still malicious, so human review of recipes and rules stays required.
    - **Still open:**
      - whether blobs may come from firmware for a different device than the one the user owns (legal and policy)
      - what happens when a donor firmware disappears from its source (current lean: mark the recipe unreproducible, never fetch the blob elsewhere)
