@@ -27,6 +27,8 @@ A fix is only as good as the next phone it works on. Climb this ladder and stop 
 3. **Family rule** (`scope: family`): keyed on facts many devices share (SoC platform, HAL instances, vendor API level, a system-side app's presence). Never keyed on model, device name or fingerprint.
 4. **Device entry** (`scope: device`): the **last resort**. Use it only when rungs 2 and 3 provably can't express the fix. `why_not_general` must name what was tried or ruled out, with evidence. It never goes into the shared base, and code in `freehop/` never branches on a device.
 
+The longer-term design (GSI-side fixes, the three blob and kernel tiers with their gates, adapters per GSI family, OEM and chip) is ARCHITECTURE.md rule 8. It's decided, not yet built: move toward it, but don't build it unasked.
+
 A diff exception is not a fix. It records a wall (hardware fuse, missing framework code on a data-only image), with evidence.
 
 ### Growing the coverage map (CONTRIBUTING.md)

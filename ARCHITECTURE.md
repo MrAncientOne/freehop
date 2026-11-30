@@ -42,6 +42,29 @@ The proof of concept must be **built so it can be taken over by the deterministi
 
    Today's narrower limits (rule 6, AGENTS.md Guardrails) stay in force until that boundary exists. They are temporary, not the design. Design decisions should move toward this direction, not away from it: don't add a capability limit where a boundary would do. The open decisions are still to be discussed with the owner.
 
+8. **Design direction: how a GSI is made to fit any device** (owner, 2026-11-30). Decided, not yet built. Design decisions should move toward it:
+   - **Fixes live on the GSI side, as data.** Each phone gets its own copy of the GSI with only its fixes baked in. The published GSI is never changed, and no image carries every device's quirks.
+   - **The order of mechanisms:**
+     1. Mechanisms Android itself standardises: RROs, AOSP props, `/system/etc/init` scripts, APN, permissions and sysconfig XML.
+     2. A fix vocabulary that says *what* to fix, with one adapter per GSI family that says *how* (TrebleDroid's `persist.sys.phh.*` props, another GSI's knob, or "not applicable").
+     3. Later, a published convention: GSIs declare their capabilities in one file, fix packages use a versioned format, offered to GSI projects once freehop has shown it works.
+   - **Past what the stock vendor and kernel allow, three tiers,** cheapest first:
+     1. Newer blobs from a sibling device on the same chip, from any company. Blobs stay local, extracted from firmware the user downloaded, never redistributed.
+     2. Kernel feature backports, each an upstream commit with its origin recorded.
+     3. A full kernel port, as a research track, only when tiers 1 and 2 provably can't reach the target.
+   - **Gates: nothing wrong is set up.** Every tier is checked statically before flashing and fails closed: provenance, a verified rollback image, libraries and symbols resolved, VINTF, SELinux labels and policy, init services, the kernel interfaces a blob uses. A kernel is built with the stock compiler and config, and the unmodified source is rebuilt first as a control. After flashing, the coverage guarantee and the kernel test suites (VTS, kselftest, LTP subsets, a deep-sleep soak) prove it. The full list is in the design notes and is still to be confirmed.
+   - **Any company and model.** Nothing is keyed on an OEM, chip vendor or model; everything is keyed on facts. What differs goes into adapters, so a new company means one adapter and every rule and gate works on its phones:
+     - **an OEM adapter:** firmware format, flash path, anti-rollback rules, where kernel source is published
+     - **a chip adapter:** kernel tree base, known vendor kernel bugs, what counts as a sibling
+     - **kernel generation as a fact:** older kernels get backports in the device kernel; GKI kernels get a newer generic kernel and a check that the vendor modules still load
+     - **facts read from the images themselves:** kernel banner and config, patch level, rollback index, chip id
+   - **Still open:**
+     - a vendor/odm fix layer (current lean: the vendor stays stock)
+     - repackaging inside a GSI: a rule, or human-approved each time
+     - GSIs without quirk switches
+     - who opts a device into tier 3
+     - who owns the fix vocabulary
+
 ## Transition path
 
 Each step type moves through the same stages over time:
